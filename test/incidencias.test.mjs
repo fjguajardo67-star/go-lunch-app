@@ -93,6 +93,10 @@ test('API exige credenciales de panel, motivo y versión; la atribución viene d
     }
     assert.equal((await post({...entrada,clase:'cancelacion_cliente'},'gerente-prueba')).status,403);
     assert.equal((await post({...entrada,clase:'registro_erroneo'},'gerente-prueba')).status,403);
+    assert.equal((await post({...entrada,clase:'otro'},'gerente-prueba')).status,403);
+    assert.equal((await post({...entrada,clase:'otro',motivo:''},'admin-prueba')).status,400);
+    assert.equal((await post({...entrada,clase:'otro'},'admin-prueba')).status,200);
+    assert.equal(rpc.datos.p_clase,'otro');
     assert.equal((await post({...entrada,clase:'desconocida'},'admin-prueba')).status,400);
     assert.equal((await post({...entrada,clase:'registro_erroneo',conciliada_esperada:'invalido'},'admin-prueba')).status,409);
     assert.equal((await post({...entrada,clase:'registro_erroneo',conciliada_esperada:'2026-11-17T19:53:51.830708Z'},'admin-prueba')).status,200);
