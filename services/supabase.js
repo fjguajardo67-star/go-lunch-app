@@ -306,6 +306,9 @@ export async function upsertPedido(pedido) {
     }, { onConflict: 'fecha_menu,empleado_telefono' })
     .select()
     .single();
+  if (data?.no_surtido_en || String(error?.message).includes('incidencia_no_surtido_inmutable')) {
+    throw Object.assign(new Error('Este pedido tiene una incidencia sin cargo y no puede modificarse. Contacta a administración.'), {status:409});
+  }
   if (error) throw error;
   return data;
 }
@@ -322,7 +325,8 @@ export async function getPedidosPorFecha(fecha) {
 }
 
 export async function registrarNoSurtido(d, rol) {
-  const { data, error } = await supabase.rpc('registrar_comida_no_surtida', {
+  const { data, error } = await supabase.rpc('registrar_incidencia_comida', {
+    p_clase:d.clase, p_conciliada_esperada:d.conciliada_esperada,
     p_tipo: d.tipo, p_id: d.id, p_fecha_esperada:d.fecha, p_motivo: d.motivo, p_rol: rol, p_entregado_esperado: d.entregado_esperado
   });
   if (error) throw error;

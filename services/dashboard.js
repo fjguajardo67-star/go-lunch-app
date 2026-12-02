@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon';
 import { claveEmpleado } from './telefono.js';
 import { esEntregaTardia, toleranciaEntrega, ZONA } from './menu.js';
-import { noSurtida, entregada as entregaConfirmada } from './incidencias.js';
+import { etiquetaIncidencia, noSurtida, entregada as entregaConfirmada } from './incidencias.js';
 
 const numero = valor => String(valor ?? '').trim();
 const identidad = (telefono, nro) => {
@@ -43,7 +43,7 @@ export function construirDashboard({fecha, empleados, pedidos, coberturas = [], 
       tardia = limite.isValid && hora.isValid ? hora > limite : null;
     }
     return {
-      id:p.id, no_surtido_en:p.no_surtido_en || null, no_surtido_motivo:p.no_surtido_motivo || null, no_surtido_por:p.no_surtido_por || null,
+      id:p.id, no_surtido_clase:p.no_surtido_clase, incidencia_etiqueta:etiquetaIncidencia(p), no_surtido_en:p.no_surtido_en || null, no_surtido_motivo:p.no_surtido_motivo || null, no_surtido_por:p.no_surtido_por || null,
       tipo, origen: especial ? p.origen || 'supervisor' : 'regular',
       folio: especial ? p.folio || null : null,
       nombre: (especial ? p.empleado_nombre_snapshot : p.empleados?.nombre) || emp?.nombre || 'Empleado sin nombre',

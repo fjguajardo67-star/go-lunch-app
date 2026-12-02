@@ -20,5 +20,7 @@ export function seleccionarSolicitudesCobertura(solicitudes, { solicitud, origen
     elegidas = elegidas.filter(s => String(s.id) === String(solicitud));
     if (!elegidas.length) throw Object.assign(new Error('No se encontró ese folio para la fecha y turno elegidos.'), { status: 404 });
   }
-  return elegidas.filter(s => s.estado !== 'cancelada' && (origen !== 'supervisor' || s.origen !== 'extraordinaria'));
+  return elegidas.filter(s => s.estado !== 'cancelada' && (origen !== 'supervisor' || s.origen !== 'extraordinaria'))
+    .map(s => { if (!s.items) return s; const items = s.items.filter(i => !i.no_surtido_en); return {...s, items, total_porciones:items.length}; })
+    .filter(s => !s.items || s.items.length > 0);
 }

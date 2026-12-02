@@ -55,7 +55,7 @@ export function validarFechaChecklist(fecha) {
 export function prepararChecklistReparto(fecha, pedidos, seleccion = {}) {
   const dia = validarFechaChecklist(fecha);
   const filtros = normalizarSeleccionCocina(seleccion);
-  const elegidos = seleccionarPedidosCocina(pedidos, filtros);
+  const elegidos = seleccionarPedidosCocina(pedidos, filtros).filter(p => !p.no_surtido_en);
   const grupos = new Map();
   for (const pedido of elegidos) {
     const clave = JSON.stringify([pedido.turno ?? null, pedido.zona ?? null]);

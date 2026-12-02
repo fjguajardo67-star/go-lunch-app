@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DateTime } from 'luxon';
 import { validarPeriodo, contarServicios, horarioComida } from './comidas.js';
 import { ZONA, ZONAS, TURNOS } from './menu.js';
-import { noSurtida, entregada, sinHoraEntrega } from './incidencias.js';
+import { etiquetaIncidencia, noSurtida, entregada, sinHoraEntrega } from './incidencias.js';
 
 const logo = archivo => 'data:image/svg+xml;base64,' + readFileSync(new URL('../public/' + archivo, import.meta.url)).toString('base64');
 const LOGO_CICSA = logo('go-lunch.svg'), LOGO_GLOVIS = logo('glovis.svg'), LOGO_ALEFER = logo('alefer.svg');
@@ -28,7 +28,7 @@ function paginar(grupos) {
   const nueva = () => { const p = { partes: [], usado: 0 }; paginas.push(p); return p; };
   const altoFila = fila => 3 + 3.8 * Math.max(1,
     Math.ceil(fila.numero.length / 9), Math.ceil(fila.nombre.length / 23),
-    Math.ceil(fila.platillo.length / 22) + (fila.incidencia ? 3 + Math.ceil(fila.motivo.length / 22) : 0),
+    Math.ceil(fila.platillo.length / 22) + (fila.incidencia ? Math.ceil((fila.incidencia_etiqueta + ' · Sin cargo al empleado').length / 22) + Math.ceil(fila.motivo.length / 22) : 0),
     Math.ceil(fila.servicio.length / 16) + (fila.folio ? Math.ceil(fila.folio.length / 17) : 0),
     fila.incidencia ? 6 : Math.ceil(fila.horario.length / 11));
   for (const grupo of grupos) {
@@ -67,7 +67,7 @@ export function prepararReporteEntregas(fecha, comidas, { elaboro = '', ahora = 
       numero: String(p.empleados?.numero_empleado || 'Sin número'), nombre: p.empleados?.nombre || 'Sin nombre',
       platillo: p.opcion_texto || p.opcion_id || 'Sin platillo registrado',
       tipo: p.tipo || 'regular', servicio: p.tipo === 'cobertura' ? (p.origen === 'extraordinaria' ? 'Cobertura extraordinaria' : 'Cobertura') : 'Regular',
-      folio: p.folio || null, horario: horarioComida(p, fecha),
+      incidencia_etiqueta: etiquetaIncidencia(p), folio: p.folio || null, horario: horarioComida(p, fecha),
       incidencia, motivo:p.no_surtido_motivo || '', autor:p.no_surtido_por || '',
       incidencia_fecha: registrada.isValid ? registrada.toFormat('dd/MM/yyyy HH:mm') : '',
       hora_registrada: sinHoraEntrega(p) ? 'Admin' : hora.isValid ? hora.setZone(ZONA).toFormat('HH:mm') : 'Sin hora válida',
@@ -90,9 +90,9 @@ export function prepararReporteEntregas(fecha, comidas, { elaboro = '', ahora = 
 export function htmlReporteEntregas(datos, { fragmento = false, paginaInicial = 1, totalPaginas = datos.paginas.length } = {}) {
   const resumen = `<section class="resumen" aria-label="Resumen de comidas solicitadas y entregadas">
     ${[[datos.registradas.regulares, 'Regulares solicitadas'], [datos.registradas.coberturas, 'Coberturas solicitadas'],
-      [datos.registradas.total, 'Total solicitado'], [datos.entregado.total, 'Entregadas'], [datos.pendientes, 'Pendientes de registro'], [datos.no_surtidos, 'No surtidas · Sin cargo']]
+      [datos.registradas.total, 'Total solicitado'], [datos.entregado.total, 'Entregadas'], [datos.pendientes, 'Pendientes de registro'], [datos.no_surtidos, 'Sin cargo']]
       .map(([n, texto]) => `<div class="metrica"><strong>${n}</strong><span>${texto}</span></div>`).join('')}
-    </section><p class="nota-resumen">Regulares + coberturas = total solicitado. Entregadas + pendientes de registro + no surtidas = total solicitado. Las incidencias sin cargo se detallan por separado y se excluyen del descuento al empleado.</p>`;
+    </section><p class="nota-resumen">Regulares + coberturas = total solicitado. Entregadas + pendientes de registro + sin cargo = total solicitado. Las incidencias sin cargo se detallan por separado y se excluyen del descuento al empleado.</p>`;
   const paginas = datos.paginas.map((pagina, indice) => `<section class="hoja">
     <header><div class="marcas"><img src="${LOGO_CICSA}" alt="CICSA Go Lunch"><img src="${LOGO_GLOVIS}" alt="Hyundai Glovis"></div>
       <h1>Reporte diario de comidas entregadas</h1><div class="fecha"><strong>Servicio: ${esc(datos.fecha_texto)}</strong><span>Generado: ${esc(datos.generado)}</span></div></header>
@@ -102,7 +102,7 @@ export function htmlReporteEntregas(datos, { fragmento = false, paginaInicial = 
       <h2>${grupo.incidencia ? 'Incidencias sin cargo · ' : ''}${esc(grupo.turno_texto)} · ${esc(grupo.zona_texto)}${continuacion ? ' · Continuación' : ''}</h2>
       <table><colgroup><col class="numero"><col class="nombre"><col class="platillo"><col class="servicio"><col class="hora"><col class="hora"></colgroup>
         <thead><tr><th scope="col">N.º empleado</th><th scope="col">Nombre</th><th scope="col">Platillo${grupo.incidencia ? ' / Motivo' : ''}</th><th scope="col">Servicio</th><th scope="col">Hora prevista</th><th scope="col">${grupo.incidencia ? 'Registró' : 'Entrega registrada'}</th></tr></thead>
-        <tbody>${filas.map(f => `<tr><td>${esc(f.numero)}</td><td>${esc(f.nombre)}</td><td>${esc(f.platillo)}${f.incidencia ? `<small>No surtido por cocina/reparto · Sin cargo al empleado</small><small>${esc(f.motivo)}</small>` : ''}</td><td>${esc(f.servicio)}${f.folio ? `<small>${esc(f.folio)}</small>` : ''}</td><td>${esc(f.horario)}</td><td>${f.incidencia ? `${esc(f.autor)}<small>${esc(f.incidencia_fecha)}</small>${f.hora_registrada !== 'Sin hora válida' ? `<small>Marca previa rectificada: ${esc(f.hora_registrada)}</small>` : ''}` : `${esc(f.hora_registrada)}${f.fecha_registrada ? `<small>${esc(f.fecha_registrada)}</small>` : ''}`}</td></tr>`).join('')}</tbody>
+        <tbody>${filas.map(f => `<tr><td>${esc(f.numero)}</td><td>${esc(f.nombre)}</td><td>${esc(f.platillo)}${f.incidencia ? `<small>${esc(f.incidencia_etiqueta)} · Sin cargo al empleado</small><small>${esc(f.motivo)}</small>` : ''}</td><td>${esc(f.servicio)}${f.folio ? `<small>${esc(f.folio)}</small>` : ''}</td><td>${esc(f.horario)}</td><td>${f.incidencia ? `${esc(f.autor)}<small>${esc(f.incidencia_fecha)}</small>${f.hora_registrada !== 'Sin hora válida' ? `<small>Marca previa rectificada: ${esc(f.hora_registrada)}</small>` : ''}` : `${esc(f.hora_registrada)}${f.fecha_registrada ? `<small>${esc(f.fecha_registrada)}</small>` : ''}`}</td></tr>`).join('')}</tbody>
       </table><p class="subtotal">${ultima ? `${grupo.incidencia ? 'Sin cargo en este grupo' : 'Subtotal del grupo'}: <b>${grupo.total}</b> · Regulares: ${grupo.regulares} · Coberturas: ${grupo.coberturas}` : `En esta hoja: <b>${filas.length}</b> · El grupo continúa en la siguiente hoja.`}</p>
     </section>`).join('')}
     ${datos.entregado.total === 0 ? '<p class="vacio">No hay entregas registradas para esta fecha.</p>' : ''}

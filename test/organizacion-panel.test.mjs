@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import '../public/incidencias-tipos.js';
 const html=readFileSync(new URL('../public/admin.html',import.meta.url),'utf8');
 const funcion=nombre=>html.match(new RegExp('  (?:async )?function '+nombre+'\\([^]*?\\n  }'))[0];
 
@@ -42,14 +43,14 @@ test('alerta de cocina sigue detectando folios nuevos aunque ya no exista la pes
 
 test('Cocina separa pedido confirmado de entrega, colapsa folios y rechaza respuestas de otros turnos',async()=>{
  const campos={'cov-fecha':{value:'2026-11-19'},'cov-turno':{value:'turno_b'},covSolicitudes:{innerHTML:''},'cov-n-sol':{textContent:''},'cov-n-por':{textContent:''}},peticiones=[];
- const ctx=vm.createContext({api:()=>new Promise(resolve=>peticiones.push(resolve)),document:{getElementById:id=>campos[id]},evaluarCorteCobertura(){},horarioServicio:()=> '17:30',zonaTxt:()=> 'REFIS',ZONA_COMEDOR:'America/Mexico_City',Date});
+ const ctx=vm.createContext({GoLunchTiposIncidencia,api:()=>new Promise(resolve=>peticiones.push(resolve)),document:{getElementById:id=>campos[id]},evaluarCorteCobertura(){},horarioServicio:()=> '17:30',zonaTxt:()=> 'REFIS',ZONA_COMEDOR:'America/Mexico_City',Date});
  vm.runInContext(html.match(/  function escaparHtml\(s\) \{[^]*?\n  }/)[0]+'\nlet consultaFoliosCobertura=0;\n'+funcion('cargarSolicitudesCobertura'),ctx);
  const anterior=ctx.cargarSolicitudesCobertura('2026-11-19');campos['cov-turno'].value='turno_a';const actual=ctx.cargarSolicitudesCobertura('2026-11-19');
  const solicitud={id:1,folio:'CE-QA-1',estado:'confirmada',turno:'turno_a',fecha_servicio:'2026-11-19',zona:'zona_refris',responsable_nombre_snapshot:'Receptor QA',total_porciones:2,items:[{empleado_nombre_snapshot:'Persona 1',empleado_numero_snapshot:'0001',opcion_texto:'Platillo QA',entrega_conciliada_en:'2026-11-19T18:00:00Z'},{empleado_nombre_snapshot:'Persona 2',no_surtido_en:'2026-11-19T18:00:00Z',entregado_en:'2026-11-19T17:00:00Z'}]};
  peticiones[1]({total_solicitudes:1,total_porciones:2,solicitudes:[solicitud]});await actual;
  peticiones[0]({total_solicitudes:0,total_porciones:0,solicitudes:[]});await anterior;
  const h=campos.covSolicitudes.innerHTML;
- assert.match(h,/<details class="cov-solicitud"/);assert.doesNotMatch(h,/<details[^>]*\bopen/);assert.match(h,/Entregadas: 1/);assert.match(h,/Pedido confirmado/);assert.match(h,/No surtido · Sin cargo/);assert.match(h,/Comanda de este folio/);assert.equal(campos['cov-n-por'].textContent,2);
+ assert.match(h,/<details class="cov-solicitud"/);assert.doesNotMatch(h,/<details[^>]*\bopen/);assert.match(h,/Entregadas: 1/);assert.match(h,/Pedido confirmado/);assert.match(h,/No surtido por cocina\/reparto · Sin cargo/);assert.match(h,/Comanda de este folio/);assert.equal(campos['cov-n-por'].textContent,2);
 });
 
 test('monitoreo conserva la vista de impresos de coberturas y la bitácora sin cargar altas ni GPS',()=>{

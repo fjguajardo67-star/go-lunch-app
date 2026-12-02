@@ -350,8 +350,10 @@
   #cov-extra-form [aria-invalid="true"] { border-color: var(--rojo); }
   #cov-extra-form .extra-error { color: var(--rojo); font-size: .8rem; margin-top: 5px; }
   .incidencia-dialog { color:var(--tinta); background:#fff; border:1px solid var(--gris-line); border-radius:12px; padding:24px; width:min(560px,calc(100% - 32px)); max-height:90dvh; overflow:auto; margin:auto; }
-  .incidencia-dialog::backdrop { background:rgba(12,27,53,.55); }
-  .incidencia-dialog h2 { font-size:1.25rem; margin:0 0 16px; }
+  .incidencia-dialog:modal { overscroll-behavior:contain; }
+  .incidencia-dialog select { width:100%; min-height:44px; padding:12px; margin-bottom:16px; font:inherit; }
+  .incidencia-dialog::backdrop { overflow:hidden; overscroll-behavior:contain; background:rgba(12,27,53,.55); }
+  .incidencia-dialog h1 { font-size:1.25rem; margin:0 0 16px; }
   .incidencia-dialog p { line-height:1.5; margin:12px 0; overflow-wrap:anywhere; }
   .incidencia-dialog input { font-size:16px; }
   .incidencia-dialog fieldset { border:0; padding:0; margin:0; min-width:0; }
@@ -920,6 +922,7 @@
         </div>
         <div class="row-fin">
           <div><label for="pe-fecha">Fecha</label><input type="date" id="pe-fecha" onchange="limpiarPedidos()" style="max-width:180px"></div>
+          <div><label for="pe-numero">Número de empleado (opcional)</label><input type="text" id="pe-numero" maxlength="30" autocomplete="off" oninput="limpiarPedidos()" placeholder="Ejemplo: 11020"></div>
           <button class="accion" onclick="verPedidos()">Consultar pedidos</button>
         </div>
         <fieldset id="pedidosFiltros" class="pedidos-filtros" onchange="verPedidos()">
@@ -928,7 +931,7 @@
           <label><input type="radio" name="pe-servicio" value="regular"> Regulares</label>
           <label><input type="radio" name="pe-servicio" value="cobertura"> Coberturas</label>
         </fieldset>
-        <p class="pedidos-ayuda">Regulares y coberturas, una fila por comida. Cada servicio conserva su horario y estado de entrega.</p>
+        <p class="pedidos-ayuda">Regulares y coberturas, una fila por comida. Cada servicio conserva su horario y estado de entrega. Para registrar una incidencia, busca por fecha y número de empleado y elige la comida correspondiente.</p>
         <p id="pedidosEstado" role="status" aria-live="polite"></p>
         <div id="pedidosBox" style="margin-top:18px"></div>
         <div id="pedidosFolios"></div>
@@ -1361,7 +1364,7 @@
             <div><label for="rep-estimacion-numero">Número de estimación</label><input id="rep-estimacion-numero" type="text" maxlength="40" placeholder="Ej. 001" disabled></div>
             <div><label for="rep-estimacion-servicios">Servicios a estimar (automático)</label><input id="rep-estimacion-servicios" type="text" readonly placeholder="Selecciona el periodo" aria-describedby="rep-estimacion-ayuda"></div>
           </div>
-          <p id="rep-estimacion-ayuda" class="reporte-nota">Se calculan los servicios del periodo y filtros seleccionados, excluyendo los no surtidos sin cargo. Precio unitario: $118.00 + IVA 16 %. La carátula se agrega al inicio del PDF; no modifica pedidos ni registros de entrega.</p>
+          <p id="rep-estimacion-ayuda" class="reporte-nota">Se calculan los servicios del periodo y filtros seleccionados, excluyendo los servicios sin cargo. Precio unitario: $118.00 + IVA 16 %. La carátula se agrega al inicio del PDF; no modifica pedidos ni registros de entrega.</p>
           <p id="rep-estimacion-conteo" class="reporte-nota" role="status" aria-live="polite"></p>
         </div>
         <p class="reporte-nota">Un solo documento para acompañar la estimación: resumen y detalle diario de entregas con sus horarios.</p>
@@ -1471,6 +1474,7 @@
   <p id="ea-error" class="ea-error" role="alert"></p>
 </dialog>
 <script src="/entregas-admin.js"></script>
+<script src="/incidencias-tipos.js"></script>
 <script src="/incidencias-panel.js"></script>
 <script src="/dashboard-panel.js"></script>
 <script>
@@ -1869,7 +1873,7 @@
     GoLunchIncidencias.abrir(fila, fechaDashboard, api, async () => {
       await verDashboard();
       document.getElementById('db-reporte-aviso').textContent = 'Incidencia registrada. Regenera el PDF diario y sustituye cualquier versión enviada previamente a RRHH.';
-    });
+    }, PANEL_ROL, fechaComedor());
   }
 
   function esHoy() {
@@ -2147,7 +2151,7 @@
         cajita(e.entregados, 'Entregados a tiempo', 'var(--verde)', '#f0f7f0') +
         cajita(e.tardios, 'Tardíos', '#b8860b', '#fff9e6') +
         cajita(e.no_entregados, 'Pendientes de registro', 'var(--gris-text)', 'var(--gris-bg)') +
-        cajita(d.no_surtidos || 0, 'No surtidos · Sin cargo', 'var(--gris-text)', 'var(--gris-bg)') +
+        cajita(d.no_surtidos || 0, 'Sin cargo', 'var(--gris-text)', 'var(--gris-bg)') +
         (e.indeterminados ? cajita(e.indeterminados, 'Entregados sin puntualidad verificable', 'var(--gris-text)', 'var(--gris-bg)') : '') +
         '</div>' +
         (e.pendientes
@@ -2230,16 +2234,16 @@
   }
 
   const servicioPedidos = () => document.querySelector('#pedidosFiltros input:checked')?.value || '';
-  let consultaPedidos = 0;
+  let consultaPedidos = 0, filasPedidos = [], fechaPedidos = null;
   function limpiarPedidos() {
-    consultaPedidos++;
+    consultaPedidos++; filasPedidos = []; fechaPedidos = null;
     document.getElementById('pedidosBox').innerHTML = '';
     document.getElementById('pedidosFolios').innerHTML = '';
     document.getElementById('pedidosBox').removeAttribute('aria-busy');
     document.getElementById('pedidosEstado').textContent = 'Consulta la fecha seleccionada para ver sus pedidos.';
   }
   function estadoPedidoHtml(p) {
-    if (p.no_surtido_en) return '<span class="pedido-sin-cargo">No surtido · Sin cargo</span>';
+    if (p.no_surtido_en) return '<span class="pedido-sin-cargo">' + escaparHtml(GoLunchTiposIncidencia.etiqueta(p)) + ' · Sin cargo</span><small>' + escaparHtml(p.no_surtido_motivo) + '</small>';
     if (!p.entregado_en && !p.entrega_conciliada_en) return 'Pendiente de registro';
     const hora = p.entregado_en && new Date(p.entregado_en);
     const detalle = hora && !Number.isNaN(hora.getTime())
@@ -2249,7 +2253,8 @@
   }
 
   async function verPedidos() {
-    const consulta = ++consultaPedidos;
+    const consulta = ++consultaPedidos; filasPedidos = []; fechaPedidos = null;
+    const numero = document.getElementById('pe-numero').value.trim();
     const servicio = servicioPedidos();
     const f = document.getElementById('pe-fecha').value;
     const box = document.getElementById('pedidosBox');
@@ -2263,13 +2268,16 @@
     }
     estado.textContent = 'Consultando pedidos regulares y coberturas…';
     box.setAttribute('aria-busy', 'true');
-    const vigente = () => consulta === consultaPedidos && document.getElementById('pe-fecha').value === f && servicioPedidos() === servicio;
+    const vigente = () => consulta === consultaPedidos && document.getElementById('pe-fecha').value === f && servicioPedidos() === servicio && document.getElementById('pe-numero').value.trim() === numero;
     try {
-      const r = await api('/api/comidas/' + f + (servicio ? '?servicio=' + servicio : ''));
+      const parametros = new URLSearchParams();
+      if(servicio) parametros.set('servicio',servicio);
+      if(numero) parametros.set('numero_empleado',numero);
+      const r = await api('/api/comidas/' + f + (parametros.size ? '?' + parametros : ''));
       if (!vigente()) return;
       if (!Array.isArray(r.comidas) || r.comidas.length !== r.count) throw new Error('La lista recibida está incompleta. Vuelve a consultar.');
       if (!r.count) {
-        estado.textContent = servicio ? 'Sin pedidos de ' + (servicio === 'regular' ? 'servicio regular' : 'cobertura') + ' para esta fecha.' : 'Sin pedidos regulares ni coberturas para esta fecha.';
+        estado.textContent = numero ? 'Sin pedidos para el empleado #' + numero + ' en esta fecha y selección.' : servicio ? 'Sin pedidos de ' + (servicio === 'regular' ? 'servicio regular' : 'cobertura') + ' para esta fecha.' : 'Sin pedidos regulares ni coberturas para esta fecha.';
         return;
       }
       let h = '<div class="pedidos-tabla" tabindex="0" role="region" aria-labelledby="pedidos-titulo"><table><caption>Pedidos regulares y coberturas · ' + escaparHtml(f.split('-').reverse().join('/')) + '</caption><colgroup>' +
@@ -2279,15 +2287,17 @@
       const orden = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
       const comidas = [...r.comidas].sort((a, b) => orden.compare(a.empleados?.nombre || '', b.empleados?.nombre || '') ||
         orden.compare(a.empleados?.numero_empleado || '', b.empleados?.numero_empleado || ''));
-      for (const p of comidas) {
+      filasPedidos = comidas; fechaPedidos = f;
+      for (const [indice, p] of comidas.entries()) {
         if (p.no_surtido_en) noSurtidos++;
         else if (p.entregado_en || p.entrega_conciliada_en) entregados++;
-        const entrega = estadoPedidoHtml(p);
+        const puede = !p.no_surtido_en && (PANEL_ROL === 'admin' || (PANEL_ROL === 'gerente' && f <= fechaComedor()));
+        const entrega = estadoPedidoHtml(p) + (puede ? '<button class="dash-incidencia" type="button" onclick="incidenciaPedido(' + indice + ')" aria-label="Registrar incidencia de ' + escaparHtml(p.empleados?.nombre) + ', ' + escaparHtml(p.opcion_texto) + ', ' + escaparHtml(p.folio || 'regular') + '">Registrar incidencia</button>' : '');
         const turno = p.turno === 'turno_a' ? 'Turno A' : p.turno === 'turno_b' ? 'Turno B' : 'Sin turno';
         h += `<tr><th scope="row">${escaparHtml(p.empleados?.nombre) || '—'}<small>N.º ${escaparHtml(p.empleados?.numero_empleado) || '—'}</small></th><td>${servicioTexto(p)}${p.folio ? '<button type="button" class="pedido-folio-link" onclick="abrirFolioPedido(this)" data-folio="' + escaparHtml(p.folio) + '">' + escaparHtml(p.folio) + '</button>' : ''}</td><td>${escaparHtml(p.opcion_texto)}</td><td>${escaparHtml(zonaTxt(p.zona))}</td><td>${turno}</td><td>${escaparHtml(horarioServicio(p))}</td><td>${entrega}</td></tr>`;
       }
       const regulares = r.comidas.filter(p => p.tipo !== 'cobertura').length;
-      estado.textContent = `${r.count} ${r.count === 1 ? 'comida' : 'comidas'}: ${regulares} ${regulares === 1 ? 'regular' : 'regulares'} + ${r.count - regulares} ${r.count - regulares === 1 ? 'cobertura' : 'coberturas'}. Entregadas: ${entregados} · Pendientes de registro: ${r.count - entregados - noSurtidos} · No surtidas sin cargo: ${noSurtidos}.`;
+      estado.textContent = `${r.count} ${r.count === 1 ? 'comida' : 'comidas'}: ${regulares} ${regulares === 1 ? 'regular' : 'regulares'} + ${r.count - regulares} ${r.count - regulares === 1 ? 'cobertura' : 'coberturas'}. Entregadas: ${entregados} · Pendientes de registro: ${r.count - entregados - noSurtidos} · Sin cargo: ${noSurtidos}.`;
       box.innerHTML = h + '</tbody></table></div><p class="pedidos-ayuda">En pantallas pequeñas, desliza la tabla para ver todas las columnas.</p>';
       document.getElementById('pedidosFolios').innerHTML = detalleFoliosPedidos(r.comidas);
     } catch(e) {
@@ -2298,6 +2308,15 @@
         if (document.getElementById('pe-fecha').value !== f) estado.textContent = 'La fecha cambió. Consulta de nuevo para ver sus pedidos.';
       }
     }
+  }
+
+  function incidenciaPedido(indice) {
+    const p = filasPedidos[indice];
+    if (!p || p.no_surtido_en || fechaPedidos !== document.getElementById('pe-fecha').value || PANEL_ROL === 'monitoreo') return;
+    GoLunchIncidencias.abrir({...p,numero_empleado:p.empleados?.numero_empleado,nombre:p.empleados?.nombre,platillo:p.opcion_texto},fechaPedidos,api,async () => {
+      await verPedidos();
+      document.getElementById('pedidosEstado').textContent += ' Incidencia guardada. Vuelve a generar los reportes y la estimación del periodo.';
+    },PANEL_ROL,fechaComedor());
   }
 
   function detalleFoliosPedidos(comidas) {
@@ -3838,7 +3857,7 @@
         const entregadas = (s.items || []).filter(i => !i.no_surtido_en && (i.entregado_en || i.entrega_conciliada_en)).length;
         const hora = horarioServicio({ ...s, fecha_menu: s.fecha_servicio });
         const items = (s.items || []).map(i => {
-          const receptor = i.no_surtido_en ? ' · No surtido · Sin cargo al empleado' : i.entrega_conciliada_en && !i.entregado_en ? ' · <span class="pedido-entregado">Entregado</span> · Reportada como entregada por el administrador, sin hora real' : i.entregado_en
+          const receptor = i.no_surtido_en ? ' · ' + escaparHtml(GoLunchTiposIncidencia.etiqueta(i)) + ' · Sin cargo al empleado' : i.entrega_conciliada_en && !i.entregado_en ? ' · <span class="pedido-entregado">Entregado</span> · Reportada como entregada por el administrador, sin hora real' : i.entregado_en
             ? ' · <span class="pedido-entregado">Entregado</span> a ' + escaparHtml(i.receptor_nombre || s.responsable_nombre_snapshot) +
               (i.receptor_discrepante ? (i.receptor_verificado === false ? ' · gafete por revisar' : ' · receptor distinto verificado') : '')
             : '';

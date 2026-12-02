@@ -1606,7 +1606,7 @@
         etiqueta_distinta:['La etiqueta no coincide','La zona o el empleado del QR difiere del pedido. Revisa la etiqueta con administración.'],
         ambiguo:['Hay más de una comida','Busca el número de empleado y confirma la comida que estás entregando.'],
         zona_no_autorizada:['Zona no autorizada','Este usuario no tiene permiso para entregar en esa zona.'],
-        no_surtido:['Comida no surtida','Administración registró una incidencia sin cargo. Verifica antes de entregar.']
+        no_surtido:['Comida con incidencia sin cargo','Administración registró una incidencia sin cargo. Verifica antes de entregar.']
       };
       return flash('mal',...(errores[resultado.error] || errores.codigo_invalido));
     }

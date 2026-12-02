@@ -162,6 +162,6 @@ pedidoRouter.post('/', async (req, res) => {
     res.json(resultado);
   } catch (err) {
     console.error('[Pedido] Error registrando pedido:', err);
-    res.status(500).json({ error: 'No se pudo registrar tu pedido. Intenta de nuevo.' });
+    res.status(err.status === 409 ? 409 : 500).json({ error: err.status === 409 ? err.message : 'No se pudo registrar tu pedido. Intenta de nuevo.' });
   }
 });

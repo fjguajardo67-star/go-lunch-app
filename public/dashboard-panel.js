@@ -1,7 +1,7 @@
 // Dos unidades distintas: una fila por comida y una fila por empleado activo.
 (() => {
   const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const ESTADOS = { pendiente:'Por entregar', entregado:'Entregada', tardia:'Entregada · Tardía', no_surtido:'No surtida · Sin cargo' };
+  const ESTADOS = { pendiente:'Por entregar', entregado:'Entregada', tardia:'Entregada · Tardía', no_surtido:'Sin cargo' };
   const esComida = fila => fila.tipo === 'regular' || fila.tipo === 'cobertura';
 
   function comidasVisibles(filas, filtro = 'todas') {
@@ -17,7 +17,7 @@
   function montar({raiz, hora, registro = hora, horario, zona, motivo, puedeIncidencia, alIncidencia}) {
     let datos = null, vista = 'comidas', filtroComida = 'todas', filtroPersona = 'sin_pedido', filtroIngreso = 'todos';
     const focoNativo = Object.hasOwn(HTMLElement.prototype, 'focusGroup');
-    const opcionesComidas = [['todas','Todas'],['pendiente','Por entregar'],['entregadas','Entregadas'],['no_surtido','No surtidas · Sin cargo']];
+    const opcionesComidas = [['todas','Todas'],['pendiente','Por entregar'],['entregadas','Entregadas'],['no_surtido','Sin cargo']];
     const opcionesPersonas = [['todos','Activos'],['con_pedido','Con pedido'],['sin_pedido','Sin pedido']];
     const opcionesIngresos = [['todos','Todos sin pedido'],['registrado','Ingresaron'],['sin_registro','Sin ingreso registrado']];
     const meta = texto => '<span class="dash-meta">' + escapar(texto) + '</span>';
@@ -39,15 +39,15 @@
       const elegidas = comidasVisibles(datos.filas || [], filtroComida);
       let html = '<div class="dash-total"><strong>' + r.total_comidas + '</strong><div><h4>Comidas solicitadas</h4><p>' + r.regulares + ' regulares + ' + r.coberturas + ' coberturas</p></div></div>';
       html += selector(opcionesComidas, filtroComida, {todas:r.total_comidas,pendiente:r.pendientes,entregadas:r.entregados,no_surtido:r.no_surtidos || 0}, 'comida');
-      html += '<p class="dash-nota">Entregadas + por entregar + no surtidas = total solicitado. Las no surtidas quedan sin cargo al empleado.</p>';
+      html += '<p class="dash-nota">Entregadas + por entregar + sin cargo = total solicitado. Cada incidencia conserva su motivo y autorización.</p>';
       if (r.tardias) html += '<p class="dash-nota">' + r.tardias + (r.tardias === 1 ? ' entrega tardía, incluida' : ' entregas tardías, incluidas') + ' en Entregadas.</p>';
       html += '<h4 class="dash-listado-titulo" id="dash-lista-comidas">' + opcionesComidas.find(o=>o[0]===filtroComida)[1] + ' · ' + elegidas.length + (elegidas.length === 1 ? ' comida' : ' comidas') + '</h4>';
       const filas = elegidas.map(({fila:f,indice}) => {
         const servicio = f.tipo === 'cobertura' ? (f.origen === 'extraordinaria' ? 'Cobertura extraordinaria' : 'Cobertura') : 'Regular';
-        let estado = escapar(ESTADOS[f.estado] || 'Sin estado');
+        let estado = escapar(f.no_surtido_en ? (f.incidencia_etiqueta || 'No surtido por cocina/reparto') + ' · Sin cargo' : ESTADOS[f.estado] || 'Sin estado');
         if (f.entrega_conciliada_en && !f.no_surtido_en) estado += meta('Reportada como entregada por el administrador') + meta('Confirmó: ' + f.entrega_conciliada_por + ' · ' + registro(f.entrega_conciliada_en)) + meta(f.entrega_conciliacion_motivo);
         if (f.no_surtido_en) estado += meta(f.no_surtido_motivo) + meta('Registró: ' + f.no_surtido_por + ' · ' + registro(f.no_surtido_en));
-        else if (f.id && puedeIncidencia(datos.fecha)) estado += '<button class="dash-incidencia" id="dash-incidencia-' + indice + '" type="button" data-incidencia="' + indice + '">Registrar no surtido</button>';
+        else if (f.id && puedeIncidencia(datos.fecha)) estado += '<button class="dash-incidencia" id="dash-incidencia-' + indice + '" type="button" data-incidencia="' + indice + '">Registrar incidencia</button>';
         if (f.estado === 'tardia') estado += meta(f.motivo_tardia ? motivo(f.motivo_tardia) : 'Sin motivo registrado');
         return '<tr role="row" data-estado="' + escapar(f.estado) + '"><th scope="row" role="rowheader">' + tituloPersona(f) + '</th>' +
           celda('Platillo',escapar(f.platillo)) + celda('Servicio',servicio + (f.folio ? meta(f.folio) : '')) +

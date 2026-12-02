@@ -1,4 +1,6 @@
 import { DateTime } from 'luxon';
+import '../public/incidencias-tipos.js';
+export const etiquetaIncidencia = p => GoLunchTiposIncidencia.etiqueta(p);
 
 export const noSurtida = p => !!p.no_surtido_en;
 // La conciliación acredita la entrega, nunca una hora física ni un escaneo.
@@ -19,17 +21,27 @@ export function validarIncidencia(tipo, id, datos) {
   }
   if (!Object.hasOwn(datos, 'entregado_esperado') || (datos.entregado_esperado !== null &&
       (typeof datos.entregado_esperado !== 'string' || !DateTime.fromISO(datos.entregado_esperado, { setZone: true }).isValid))) {
-    throw Object.assign(new Error('Actualiza el dashboard antes de registrar la incidencia.'), { status: 409 });
+    throw Object.assign(new Error('Actualiza la consulta antes de registrar la incidencia.'), { status: 409 });
   }
-  return { tipo, id: Number(id), fecha: datos.fecha, motivo, entregado_esperado: datos.entregado_esperado };
+  const clase = datos.clase ?? 'no_surtido';
+  if (!Object.hasOwn(GoLunchTiposIncidencia.TIPOS, clase)) {
+    throw Object.assign(new Error('Selecciona un tipo de incidencia válido.'), { status: 400 });
+  }
+  const conciliada = datos.conciliada_esperada ?? null;
+  if (conciliada !== null && (typeof conciliada !== 'string' || !DateTime.fromISO(conciliada, {setZone:true}).isValid)) {
+    throw Object.assign(new Error('Actualiza la consulta antes de registrar la incidencia.'), {status:409});
+  }
+  return { tipo, id: Number(id), fecha: datos.fecha, motivo, clase, conciliada_esperada:conciliada, entregado_esperado: datos.entregado_esperado };
 }
 
 export function errorIncidencia(err) {
   const mensajes = {
-    estado_entrega_actualizado: [409, 'Cambió el estado de entrega. Actualiza el dashboard y revisa el pedido antes de autorizar.'],
-    fecha_servicio_actualizada: [409, 'La comida corresponde a otra fecha. Actualiza el dashboard y revisa el servicio antes de autorizar.'],
-    comida_no_encontrada: [404, 'La comida ya no está disponible. Actualiza el dashboard.'],
-    solicitud_cancelada: [409, 'El folio está cancelado. Actualiza el dashboard.'],
+    autor_no_autorizado: [403, 'Solo administración puede cancelar a petición del cliente o anular un registro erróneo.'],
+    incidencia_ya_registrada: [409, 'Esta comida ya tiene una incidencia distinta. Actualiza la consulta para revisarla.'],
+    estado_entrega_actualizado: [409, 'Cambió el estado de entrega. Actualiza la consulta y revisa el pedido antes de autorizar.'],
+    fecha_servicio_actualizada: [409, 'La comida corresponde a otra fecha. Actualiza la consulta y revisa el servicio antes de autorizar.'],
+    comida_no_encontrada: [404, 'La comida ya no está disponible. Actualiza la consulta.'],
+    solicitud_cancelada: [409, 'El folio está cancelado. Actualiza la consulta.'],
     servicio_futuro: [409, 'La incidencia solo se registra para servicios de hoy o de fechas anteriores.'],
     motivo_invalido: [400, 'Escribe un motivo válido de entre 5 y 500 caracteres.']
   };
