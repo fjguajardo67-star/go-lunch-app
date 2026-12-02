@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import '../public/operacion.js';
+import '../public/incidencias-tipos.js';
 const html=readFileSync(new URL('../public/admin.html',import.meta.url),'utf8');
 const codigo=html.slice(html.indexOf('  const servicioPedidos ='),html.indexOf('  // ── Carga masiva'));
 function panel(api) {
- const elementos=Object.fromEntries(['pe-fecha','pedidosBox','pedidosEstado','pedidosFolios'].map(id=>[id,{value:'2026-11-18',innerHTML:'',textContent:'',atributos:{},setAttribute(k,v){this.atributos[k]=v;},removeAttribute(k){delete this.atributos[k];}}]));
+ const elementos=Object.fromEntries(['pe-fecha','pe-numero','pedidosBox','pedidosEstado','pedidosFolios'].map(id=>[id,{value:id === 'pe-numero' ? '' : '2026-11-18',innerHTML:'',textContent:'',atributos:{},setAttribute(k,v){this.atributos[k]=v;},removeAttribute(k){delete this.atributos[k];}}]));
  let servicioActual='';
- const ctx=vm.createContext({api,Date,Intl,GoLunchOperacion,document:{getElementById:id=>elementos[id],querySelector:()=>({value:servicioActual})}});
+ const ctx=vm.createContext({api,Date,Intl,URLSearchParams,GoLunchOperacion,GoLunchTiposIncidencia,PANEL_ROL:'admin',fechaComedor:()=> '2026-11-18',document:{getElementById:id=>elementos[id],querySelector:()=>({value:servicioActual})}});
  const escapar=html.match(/  function escaparHtml\(s\) \{[\s\S]*?\n  }/)[0];
  const horario=html.match(/  const horarioServicio = p => \{[\s\S]*?\n  };/)[0];
  const servicio=html.match(/  const servicioTexto = p => .*;/)[0];
@@ -25,8 +26,8 @@ test('Pedidos reúne comidas de la misma persona, conserva horario propio, folio
  assert.equal((tabla.match(/scope="row"/g)||[]).length,4);assert.equal((tabla.match(/N.º 00001/g)||[]).length,4);
  assert.match(tabla,/Cobertura extraordinaria/);assert.match(tabla,/CE-QA-01/);assert.match(tabla,/18:20/);assert.match(tabla,/17:04/);assert.doesNotMatch(tabla,/02:00/);
  assert.equal((tabla.match(/class="pedido-entregado"/g)||[]).length,2);
- assert.match(tabla,/Reportada como entregada por el administrador/);assert.match(tabla,/No surtido · Sin cargo/);assert.match(tabla,/Pendiente de registro/);
- assert.match(estado,/4 comidas: 3 regulares \+ 1 cobertura/);assert.match(estado,/Entregadas: 2 · Pendientes de registro: 1 · No surtidas sin cargo: 1/);
+ assert.match(tabla,/Reportada como entregada por el administrador/);assert.match(tabla,/No surtido por cocina\/reparto · Sin cargo/);assert.match(tabla,/Pendiente de registro/);
+ assert.match(estado,/4 comidas: 3 regulares \+ 1 cobertura/);assert.match(estado,/Entregadas: 2 · Pendientes de registro: 1 · Sin cargo: 1/);
  assert.match(tabla,/tabindex="0" role="region"/);assert.match(tabla,/<caption>/);assert.match(tabla,/<thead>/);assert.equal(p.elementos.pedidosBox.atributos['aria-busy'],undefined);
 });
 
@@ -73,5 +74,16 @@ test('detalle de folio mantiene comidas separadas, receptor y estados sin atribu
  const p=panel(async()=>({}));
  const comidas=[comida('cobertura',{folio:'<FOLIO>',responsable_nombre:'Recibe <QA>',entregado_en:'2026-11-18T23:00:00Z',no_surtido_en:'2026-11-19T00:00:00Z'}),comida('cobertura',{folio:'<FOLIO>',entrega_conciliada_en:'2026-11-19T01:00:00Z'}),comida('regular')];
  const h=p.ctx.detalleFoliosPedidos(comidas);
- assert.equal((h.match(/scope="row"/g)||[]).length,2);assert.equal((h.match(/class="pedido-entregado"/g)||[]).length,1);assert.match(h,/<thead>/);assert.match(h,/Hora prevista/);assert.doesNotMatch(h,/<ul>|<li>/);assert.match(h,/2 comidas · Entregadas: 1/);assert.match(h,/No surtido · Sin cargo/);assert.match(h,/Recibe &lt;QA&gt;/);assert.doesNotMatch(h,/<FOLIO>|<QA>/);
+ assert.equal((h.match(/scope="row"/g)||[]).length,2);assert.equal((h.match(/class="pedido-entregado"/g)||[]).length,1);assert.match(h,/<thead>/);assert.match(h,/Hora prevista/);assert.doesNotMatch(h,/<ul>|<li>/);assert.match(h,/2 comidas · Entregadas: 1/);assert.match(h,/No surtido por cocina\/reparto · Sin cargo/);assert.match(h,/Recibe &lt;QA&gt;/);assert.doesNotMatch(h,/<FOLIO>|<QA>/);
+});
+
+
+test('búsqueda por empleado conserva ceros, descarta consultas viejas y ofrece incidencia por comida',async()=>{
+ const peticiones=[],p=panel(ruta=>new Promise(resolve=>peticiones.push({ruta,resolve})));
+ p.elementos['pe-numero'].value='00001';const anterior=p.consultar();
+ p.elementos['pe-numero'].value='11020';p.ctx.limpiarPedidos();const actual=p.consultar();
+ assert.match(peticiones[0].ruta,/numero_empleado=00001/);assert.match(peticiones[1].ruta,/numero_empleado=11020/);
+ peticiones[1].resolve({count:1,comidas:[comida('regular',{id:159})]});await actual;
+ peticiones[0].resolve({count:1,comidas:[comida('regular',{opcion_texto:'Respuesta antigua'})]});await anterior;
+ assert.doesNotMatch(p.elementos.pedidosBox.innerHTML,/Respuesta antigua/);assert.match(p.elementos.pedidosBox.innerHTML,/Registrar incidencia/);
 });

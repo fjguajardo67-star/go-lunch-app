@@ -2344,6 +2344,7 @@
 <footer>Comedores Industriales de Cuauhtémoc · CICSA</footer>
 
 <script src="/operacion.js"></script>
+<script src="/incidencias-tipos.js"></script>
 <script src="/fechas-comedor.js"></script>
 <script>
   // Servida desde GitHub Pages apunta a Railway; servida por el propio
@@ -2549,7 +2550,7 @@
     $('rating-nombre').textContent = nombreParaSaludo(emp.nombre);
     $('menu-sub').textContent = MODO_PRUEBA
       ? 'Recorre el menú real. Puedes cambiar libremente la zona y el turno.'
-      : (previo
+      : (previo?.no_surtido_en ? GoLunchTiposIncidencia.etiqueta(previo) + ' · Sin cargo. Contacta a administración si necesitas una aclaración.' : previo
           ? 'Tu pedido ya está guardado. Puedes cambiarlo antes del corte.'
           : 'Elige tu platillo para el próximo servicio.');
 
@@ -2661,7 +2662,7 @@
     $('asig-hora').textContent = sel.turno ? descripcionTurno(sel.turno) : 'Selecciona un horario';
     $('asig-zona').textContent = ZONAS[sel.zona] || 'Sin zona';
     $('asig-zona-desc').textContent = ZONA_DESC[sel.zona] || 'Selecciona un punto';
-    $('btn-enviar').disabled = !sel.opcion_id;
+    $('btn-enviar').disabled = !!empleado?.pedido_actual?.no_surtido_en || !sel.opcion_id;
   }
 
   function actualizarResumenPlatillo() {
@@ -2669,7 +2670,7 @@
     $('menu-selected-label').textContent = texto
       ? 'Seleccionaste: ' + texto
       : 'Selecciona un platillo';
-    $('btn-enviar').disabled = !texto;
+    $('btn-enviar').disabled = !!empleado?.pedido_actual?.no_surtido_en || !texto;
   }
 
   function guardarAjuste() {
@@ -2683,6 +2684,7 @@
 
   // ── Envío ───────────────────────────────────────────────────
   async function enviar() {
+    if (empleado?.pedido_actual?.no_surtido_en) return mostrarAviso('Este pedido tiene una incidencia sin cargo. Contacta a administración.', 'err');
     $('btn-enviar').disabled = true;
     $('btn-enviar').setAttribute('aria-busy', 'true');
     $('btn-enviar-label').textContent = 'Confirmando…';
@@ -2762,7 +2764,7 @@
     } catch (e) {
       mostrarAviso(e.message, 'err');
     } finally {
-      $('btn-enviar').disabled = !sel.opcion_id;
+      $('btn-enviar').disabled = !!empleado?.pedido_actual?.no_surtido_en || !sel.opcion_id;
       $('btn-enviar').setAttribute('aria-busy', 'false');
       $('btn-enviar-label').textContent = 'Confirmar pedido';
     }

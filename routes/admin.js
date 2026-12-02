@@ -467,6 +467,9 @@ adminRouter.post('/incidencias/:tipo/:id', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const datos = validarIncidencia(req.params.tipo, req.params.id, req.body);
+    if (datos.clase !== 'no_surtido' && req.rolPanel !== 'admin') {
+      return res.status(403).json({error:'Solo administración puede cancelar a petición del cliente o anular un registro erróneo.'});
+    }
     const comida = await db.registrarNoSurtido(datos, req.rolPanel);
     res.json({ ok: true, comida });
   } catch (err) {
@@ -558,8 +561,14 @@ adminRouter.get('/reportes', async (req, res) => {
 
 adminRouter.get('/comidas/:fecha', async (req, res) => {
   try {
+    res.setHeader('Cache-Control','no-store');
+    const numero = req.query.numero_empleado;
+    if (numero !== undefined && (typeof numero !== 'string' || !/^[a-zA-Z0-9-]{1,30}$/.test(numero))) {
+      return res.status(400).json({error:'Escribe un número de empleado válido.'});
+    }
     const filtros = normalizarSeleccionCocina(req.query);
-    const comidas = seleccionarPedidosCocina(await comidasDelPeriodo(req.params.fecha), filtros);
+    const comidas = seleccionarPedidosCocina(await comidasDelPeriodo(req.params.fecha), filtros)
+      .filter(p => numero === undefined || String(p.empleados?.numero_empleado || '').toUpperCase() === numero.toUpperCase());
     res.json({ fecha: req.params.fecha, filtros, count: comidas.length, ...contarServicios(comidas), comidas });
   } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });

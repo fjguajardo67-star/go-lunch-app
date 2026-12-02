@@ -26,7 +26,7 @@ export async function crearExcelOperacion(ini, fin, comidas, opciones = {}) {
     p.tipo === 'cobertura' ? 'Cobertura' : 'Regular', p.folio || null, turno(p.turno), ZONAS[p.zona] || 'Sin zona', horaExcel(p.horario)]);
   const incidencias = d.resumen.incidencias.map(p => [fechaExcel(p.fecha), p.numero_empleado, p.nombre,
     p.tipo === 'cobertura' ? 'Cobertura' : 'Regular', p.folio, p.platillo, ZONAS[p.zona] || 'Sin zona', turno(p.turno), p.motivo,
-    p.registrado_por, instanteLocal(p.registrado_en)]);
+    p.registrado_por, instanteLocal(p.registrado_en), p.etiqueta]);
   const e = detalle(wb, 'Entregas', 'Relación de comidas entregadas',
     ['Fecha', 'N.º empleado', 'Nombre', 'Platillo', 'Servicio', 'Folio', 'Turno', 'Zona', 'Hora prevista', 'Hora de entrega', 'Confirmación', 'Observación'],
     [14, 17, 48, 33, 27, 34, 14, 20, 16, 16, 38, 31], entregas, d, imagenes, [9, 10]);
@@ -34,8 +34,8 @@ export async function crearExcelOperacion(ini, fin, comidas, opciones = {}) {
     ['Fecha', 'N.º empleado', 'Nombre', 'Platillo', 'Servicio', 'Folio', 'Turno', 'Zona', 'Hora prevista'],
     [14, 17, 48, 33, 27, 34, 14, 20, 16], pendientes, d, imagenes, [9]);
   const i = detalle(wb, 'Incidencias_Sin_Cargo', 'Incidencias sin cargo al empleado',
-    ['Fecha', 'N.º empleado', 'Nombre', 'Servicio', 'Folio', 'Platillo', 'Zona', 'Turno', 'Motivo', 'Autorizó', 'Fecha de autorización'],
-    [14, 17, 48, 27, 34, 33, 20, 14, 50, 18, 27], incidencias, d, imagenes);
+    ['Fecha', 'N.º empleado', 'Nombre', 'Servicio', 'Folio', 'Platillo', 'Zona', 'Turno', 'Motivo', 'Autorizó', 'Fecha de autorización', 'Tipo de incidencia'],
+    [14, 17, 48, 27, 34, 33, 20, 14, 50, 18, 27, 38], incidencias, d, imagenes);
   for (let n = 10; n < 10 + incidencias.length; n++) i.getCell(`K${n}`).numFmt = 'dd/mm/yyyy hh:mm';
 
   resumen.getRow(9).values = ['Fecha', 'Regulares solicitadas', 'Coberturas solicitadas', 'Total solicitado',

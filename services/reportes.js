@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon';
 import { MOTIVOS_TARDIA, ZONA as ZONA_COMEDOR } from './menu.js';
 import { contarServicios, limiteComida, tardiaComida, horaComida } from './comidas.js';
-import { noSurtida, entregada, sinHoraEntrega } from './incidencias.js';
+import { etiquetaIncidencia, noSurtida, entregada, sinHoraEntrega } from './incidencias.js';
 
 const MIN_OPINIONES = 5;
 
@@ -116,7 +116,7 @@ export function construirReporte(ini, fin, pedidos, ahora = DateTime.now()) {
       incidencias: pedidos.filter(noSurtida).map(p => ({ fecha:p.fecha_menu, tipo:p.tipo || 'regular', folio:p.folio || null,
         numero_empleado:p.empleados?.numero_empleado || '', nombre:p.empleados?.nombre || '',
         platillo:p.opcion_texto || p.opcion_id, turno:p.turno, zona:p.zona,
-        motivo:p.no_surtido_motivo, registrado_en:p.no_surtido_en, registrado_por:p.no_surtido_por })),
+        clase:p.no_surtido_clase, etiqueta:etiquetaIncidencia(p), motivo:p.no_surtido_motivo, registrado_en:p.no_surtido_en, registrado_por:p.no_surtido_por })),
       // Ordenados para graficar sin que el cliente tenga que hacerlo
       pedidos_por_dia: Object.entries(porDia).sort().map(([fecha, n]) => ({ fecha, pedidos: n, ...contarServicios(pedidos.filter(p => p.fecha_menu === fecha)) })),
       porciones_por_platillo: Object.entries(porPlatillo)

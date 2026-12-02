@@ -64,6 +64,13 @@ test('Excel conserva detalle auditado y excluye no surtidas del subtotal con car
 test('API exige credenciales de panel, motivo y versión; la atribución viene del servidor', async () => {
   let rpc=null, conflicto=false;
   const db=http.createServer(async(req,res)=>{
+    if(req.method==='GET'){
+      res.setHeader('content-type','application/json');
+      res.end(JSON.stringify(req.url.startsWith('/rest/v1/pedidos?') ? [
+        {id:1,fecha_menu:'2026-11-10',empleados:{numero_empleado:'00001',nombre:'Prueba uno'}},
+        {id:2,fecha_menu:'2026-11-10',empleados:{numero_empleado:'11020',nombre:'Prueba dos'}}
+      ] : []));return;
+    }
     let raw='';for await(const c of req)raw+=c; rpc={url:req.url,datos:JSON.parse(raw)};
     res.setHeader('content-type','application/json');
     if(conflicto){res.statusCode=400;res.end('{"code":"P0001","message":"estado_entrega_actualizado"}');return;}
@@ -84,6 +91,17 @@ test('API exige credenciales de panel, motivo y versión; la atribución viene d
       const res=await post(entrada,clave);assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'no-store');
       assert.equal(rpc.datos.p_rol,rol); assert.equal(rpc.datos.p_fecha_esperada,'2026-11-10'); assert.equal(rpc.datos.p_id,12);assert.equal(rpc.datos.no_surtido_por,undefined);
     }
+    assert.equal((await post({...entrada,clase:'cancelacion_cliente'},'gerente-prueba')).status,403);
+    assert.equal((await post({...entrada,clase:'registro_erroneo'},'gerente-prueba')).status,403);
+    assert.equal((await post({...entrada,clase:'desconocida'},'admin-prueba')).status,400);
+    assert.equal((await post({...entrada,clase:'registro_erroneo',conciliada_esperada:'invalido'},'admin-prueba')).status,409);
+    assert.equal((await post({...entrada,clase:'registro_erroneo',conciliada_esperada:'2026-11-17T19:53:51.830708Z'},'admin-prueba')).status,200);
+    assert.equal(rpc.datos.p_clase,'registro_erroneo');assert.equal(rpc.datos.p_conciliada_esperada,'2026-11-17T19:53:51.830708Z');
+    const consultar=(query)=>fetch('http://127.0.0.1:'+server.address().port+'/api/comidas/2026-11-10'+query,{headers:{'x-admin-key':'admin-prueba'}});
+    const encontrada=await (await consultar('?numero_empleado=00001')).json();assert.equal(encontrada.count,1);assert.equal(encontrada.comidas[0].id,1);
+    assert.equal((await (await consultar('?numero_empleado=11020')).json()).comidas[0].id,2);
+    assert.equal((await (await consultar('?numero_empleado=99999')).json()).count,0);
+    assert.equal((await consultar('?numero_empleado=1&numero_empleado=2')).status,400);
     conflicto=true;const res=await post(entrada);assert.equal(res.status,409);assert.match((await res.json()).error,/Cambió el estado/);
     for(const t of ['otra','regular'])assert.throws(()=>validarIncidencia(t,'0',entrada));
   }finally{await new Promise(r=>server.close(r));await new Promise(r=>db.close(r));}

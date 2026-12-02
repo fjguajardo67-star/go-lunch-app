@@ -160,11 +160,12 @@ function esc(s) {
 // invertir en la impresora.
 export async function etiquetas(fecha, { ancho = ANCHO_ETIQUETA, alto = ALTO_ETIQUETA, modo = 'rollo', qr = true, turno, zona, servicio } = {}) {
   const filtros = normalizarSeleccionCocina({ turno, zona, servicio });
-  const pedidos = seleccionarPedidosCocina(await comidasDelPeriodo(fecha), filtros);
+  const pedidos = seleccionarPedidosCocina(await comidasDelPeriodo(fecha), filtros).filter(p => !p.no_surtido_en);
   return { fecha, ancho, alto, modo, qr, pedidos, filtros };
 }
 
 export function htmlEtiquetas({ fecha, ancho = ANCHO_ETIQUETA, alto = ALTO_ETIQUETA, modo, qr = true, pedidos, filtros = {} }) {
+  pedidos = pedidos.filter(p => !p.no_surtido_en);
   const generado = DateTime.now().setZone(ZONA_TZ).toFormat('dd/MM/yyyy HH:mm');
   const fechaCorta = DateTime.fromISO(fecha, { zone: ZONA_TZ }).toFormat('dd/MM/yyyy');
   const enHoja = modo === 'hoja';

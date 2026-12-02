@@ -30,7 +30,7 @@ export function textoSeleccionCocina(seleccion = {}) {
 
 export function resumirPedidosCocina(fecha, pedidos, seleccion = {}) {
   const filtros = normalizarSeleccionCocina(seleccion);
-  const elegidos = seleccionarPedidosCocina(pedidos, filtros);
+  const elegidos = seleccionarPedidosCocina(pedidos, filtros).filter(p => !p.no_surtido_en);
   const total = elegidos.length;
   const grupos = new Map();
   for (const p of elegidos) {
