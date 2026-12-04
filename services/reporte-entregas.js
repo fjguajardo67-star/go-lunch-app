@@ -26,17 +26,34 @@ function paginar(grupos) {
   const reservaLeyenda = grupos.some(g => g.filas.some(f => f.hora_registrada === 'Admin')) ? 10 : 0;
   const paginas = [{ partes: [], usado: 0 }];
   const nueva = () => { const p = { partes: [], usado: 0 }; paginas.push(p); return p; };
-  const altoFila = fila => 3 + 3.8 * Math.max(1,
-    Math.ceil(fila.numero.length / 9), Math.ceil(fila.nombre.length / 23),
-    Math.ceil(fila.platillo.length / 22) + (fila.incidencia ? Math.ceil((fila.incidencia_etiqueta + ' · Sin cargo al empleado').length / 22) + Math.ceil(fila.motivo.length / 22) : 0),
-    Math.ceil(fila.servicio.length / 16) + (fila.folio ? Math.ceil(fila.folio.length / 17) : 0),
-    fila.incidencia ? 6 : Math.ceil(fila.horario.length / 11));
+  // Aproximación conservadora de Arial 9 pt, con ajuste por palabra y por glifo.
+  // Evita reservar dos líneas para cualquier platillo de apenas 23 caracteres.
+  const lineas = (texto, anchoMm) => {
+    const ancho = (anchoMm - 2) * 72 / 25.4;
+    // Métricas de ancho estándar Helvetica/Arial (ASCII); acentos conservan la base.
+    const anchos = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+    const medir = t => [...String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'')]
+      .reduce((n,c) => n + 9 * (anchos[c.codePointAt(0)-32] || 600) / 1000, 0);
+    let n = 1, ocupado = 0;
+    for (const palabra of String(texto || '').split(/\s+/)) {
+      const w = medir(palabra), espacio = ocupado ? 2.6 : 0;
+      if (ocupado && ocupado + espacio + w > ancho) { n++; ocupado = 0; }
+      if (w > ancho) { n += Math.ceil(w / ancho) - 1; ocupado = w % ancho || ancho; }
+      else ocupado += (ocupado ? 2.6 : 0) + w;
+    }
+    return n;
+  };
+  const altoFila = f => 1.8 + 3.9 * Math.max(
+    lineas(f.numero,15), lineas(f.nombre,52.6),
+    lineas(f.platillo,39.5) + (f.incidencia ? lineas(f.incidencia_etiqueta + ' · Sin cargo al empleado',39.5) + lineas(f.motivo,39.5) : 0),
+    lineas(f.servicio,43.2) + (f.folio ? lineas(f.folio,43.2) : 0),
+    lineas(f.horario,18.8), f.incidencia ? lineas(f.autor,18.8)+lineas(f.incidencia_fecha,18.8)+lineas('Marca previa rectificada: '+f.hora_registrada,18.8) : lineas(f.hora_registrada,18.8)+(f.fecha_registrada ? 2 : 0));
   for (const grupo of grupos) {
     let inicio = 0, parte = 0;
     while (inicio < grupo.filas.length) {
-      let pagina = paginas.at(-1), limite = (paginas.length === 1 ? 110 : 140) - reservaLeyenda;
-      if (pagina.usado + 22 + altoFila(grupo.filas[inicio]) > limite) { pagina = nueva(); limite = 140 - reservaLeyenda; }
-      const filas = []; let alto = 22;
+      let pagina = paginas.at(-1), limite = (paginas.length === 1 ? 165 : 220) - reservaLeyenda;
+      if (pagina.usado + 18 + (grupo.cierreDia ? 12 : 0) + altoFila(grupo.filas[inicio]) > limite) { pagina = nueva(); limite = 220 - reservaLeyenda; }
+      const filas = []; let alto = 18 + (grupo.cierreDia ? 12 : 0);
       while (inicio < grupo.filas.length && (filas.length === 0 || pagina.usado + alto + altoFila(grupo.filas[inicio]) <= limite)) {
         const fila = grupo.filas[inicio++]; alto += altoFila(fila); filas.push(fila);
       }
@@ -87,27 +104,39 @@ export function prepararReporteEntregas(fecha, comidas, { elaboro = '', ahora = 
     pendientes: delDia.length - entregadas.length - noSurtidas.length, grupos: lista, paginas: paginar(lista) };
 }
 
+export function prepararAnexoEntregas(dias) {
+  const sumar = clave => dias.reduce((a, d) => ({regulares:a.regulares+d[clave].regulares,
+    coberturas:a.coberturas+d[clave].coberturas,total:a.total+d[clave].total}), {regulares:0,coberturas:0,total:0});
+  const grupos = dias.flatMap(d => d.grupos.map((g,i) => ({...g, fecha_texto:d.fecha_texto,
+    cierreDia:i === d.grupos.length-1 ? d : null})));
+  return {...dias[0], esPeriodo:true, diasSinDetalle:dias.filter(d=>!d.grupos.length), grupos, paginas:paginar(grupos),
+    fecha_texto:dias.length ? dias[0].fecha_texto+' al '+dias.at(-1).fecha_texto : '',
+    registradas:sumar('registradas'), entregado:sumar('entregado'),
+    pendientes:dias.reduce((n,d)=>n+d.pendientes,0),no_surtidos:dias.reduce((n,d)=>n+d.no_surtidos,0)};
+}
+
 export function htmlReporteEntregas(datos, { fragmento = false, paginaInicial = 1, totalPaginas = datos.paginas.length } = {}) {
   const resumen = `<section class="resumen" aria-label="Resumen de comidas solicitadas y entregadas">
     ${[[datos.registradas.regulares, 'Regulares solicitadas'], [datos.registradas.coberturas, 'Coberturas solicitadas'],
       [datos.registradas.total, 'Total solicitado'], [datos.entregado.total, 'Entregadas'], [datos.pendientes, 'Pendientes de registro'], [datos.no_surtidos, 'Sin cargo']]
       .map(([n, texto]) => `<div class="metrica"><strong>${n}</strong><span>${texto}</span></div>`).join('')}
     </section><p class="nota-resumen">Regulares + coberturas = total solicitado. Entregadas + pendientes de registro + sin cargo = total solicitado. Las incidencias sin cargo se detallan por separado y se excluyen del descuento al empleado.</p>`;
-  const paginas = datos.paginas.map((pagina, indice) => `<section class="hoja">
-    <header><div class="marcas"><img src="${LOGO_CICSA}" alt="CICSA Go Lunch"><img src="${LOGO_GLOVIS}" alt="Hyundai Glovis"></div>
-      <h1>Reporte diario de comidas entregadas</h1><div class="fecha"><strong>Servicio: ${esc(datos.fecha_texto)}</strong><span>Generado: ${esc(datos.generado)}</span></div></header>
-    ${indice === 0 ? resumen : ''}
+  const paginas = datos.paginas.map((pagina, indice) => `<section class="hoja hoja-entregas">
+    <header class="${indice ? 'encabezado-continuacion' : ''}"><div class="marcas"><img src="${LOGO_CICSA}" alt="CICSA Go Lunch"><img src="${LOGO_GLOVIS}" alt="Hyundai Glovis"></div>
+      <h1>${datos.esPeriodo ? 'Detalle de comidas entregadas del periodo' : 'Reporte diario de comidas entregadas'}</h1><div class="fecha"><strong>Servicio: ${esc(datos.fecha_texto)}</strong><span>Generado: ${esc(datos.generado)}</span></div></header>
+    ${indice === 0 && !datos.esPeriodo ? resumen : ''}
+    ${indice === 0 ? (datos.diasSinDetalle || []).map(d=>`<p class="subtotal">${esc(d.fecha_texto)} · Total diario entregado: 0 comidas · Pendientes de registro: ${d.pendientes} · Sin cargo: ${d.no_surtidos}</p>`).join('') : ''}
     ${pagina.partes.some(p => p.filas.some(f => f.hora_registrada === 'Admin')) ? `<p class="nota-resumen">Admin: ${ENTREGA_ADMINISTRADOR}, sin hora real registrada ni puntualidad verificable.</p>` : ''}
     ${pagina.partes.map(({ grupo, filas, continuacion, ultima }) => `<section class="grupo">
-      <h2>${grupo.incidencia ? 'Incidencias sin cargo · ' : ''}${esc(grupo.turno_texto)} · ${esc(grupo.zona_texto)}${continuacion ? ' · Continuación' : ''}</h2>
+      <h2>${grupo.fecha_texto ? esc(grupo.fecha_texto) + ' · ' : ''}${grupo.incidencia ? 'Incidencias sin cargo · ' : ''}${esc(grupo.turno_texto)} · ${esc(grupo.zona_texto)}${continuacion ? ' · Continuación' : ''}</h2>
       <table><colgroup><col class="numero"><col class="nombre"><col class="platillo"><col class="servicio"><col class="hora"><col class="hora"></colgroup>
-        <thead><tr><th scope="col">N.º empleado</th><th scope="col">Nombre</th><th scope="col">Platillo${grupo.incidencia ? ' / Motivo' : ''}</th><th scope="col">Servicio</th><th scope="col">Hora prevista</th><th scope="col">${grupo.incidencia ? 'Registró' : 'Entrega registrada'}</th></tr></thead>
+        <thead><tr><th scope="col">N.º emp.</th><th scope="col">Nombre</th><th scope="col">Platillo${grupo.incidencia ? ' / Motivo' : ''}</th><th scope="col">Servicio</th><th scope="col">Hora prevista</th><th scope="col">${grupo.incidencia ? 'Registró' : 'Entrega registrada'}</th></tr></thead>
         <tbody>${filas.map(f => `<tr><td>${esc(f.numero)}</td><td>${esc(f.nombre)}</td><td>${esc(f.platillo)}${f.incidencia ? `<small>${esc(f.incidencia_etiqueta)} · Sin cargo al empleado</small><small>${esc(f.motivo)}</small>` : ''}</td><td>${esc(f.servicio)}${f.folio ? `<small>${esc(f.folio)}</small>` : ''}</td><td>${esc(f.horario)}</td><td>${f.incidencia ? `${esc(f.autor)}<small>${esc(f.incidencia_fecha)}</small>${f.hora_registrada !== 'Sin hora válida' ? `<small>Marca previa rectificada: ${esc(f.hora_registrada)}</small>` : ''}` : `${esc(f.hora_registrada)}${f.fecha_registrada ? `<small>${esc(f.fecha_registrada)}</small>` : ''}`}</td></tr>`).join('')}</tbody>
-      </table><p class="subtotal">${ultima ? `${grupo.incidencia ? 'Sin cargo en este grupo' : 'Subtotal del grupo'}: <b>${grupo.total}</b> · Regulares: ${grupo.regulares} · Coberturas: ${grupo.coberturas}` : `En esta hoja: <b>${filas.length}</b> · El grupo continúa en la siguiente hoja.`}</p>
+      </table><p class="subtotal">${ultima ? `${grupo.incidencia ? 'Sin cargo en este grupo' : 'Subtotal del grupo'}: <b>${grupo.total}</b> · Regulares: ${grupo.regulares} · Coberturas: ${grupo.coberturas}` : `En esta hoja: <b>${filas.length}</b> · El grupo continúa en la siguiente hoja.`}</p>${ultima && grupo.cierreDia ? `<p class="subtotal"><b>${esc(grupo.fecha_texto)} · Total diario entregado: ${grupo.cierreDia.entregado.total} comidas</b> · Regulares entregadas: ${grupo.cierreDia.entregado.regulares} + Coberturas entregadas: ${grupo.cierreDia.entregado.coberturas} · Pendientes de registro: ${grupo.cierreDia.pendientes} · Sin cargo: ${grupo.cierreDia.no_surtidos}</p>` : ''}
     </section>`).join('')}
     ${datos.entregado.total === 0 ? '<p class="vacio">No hay entregas registradas para esta fecha.</p>' : ''}
-    ${indice === datos.paginas.length - 1 ? `<div class="cierre"><strong>Total diario entregado: ${datos.entregado.total} ${datos.entregado.total === 1 ? 'comida' : 'comidas'}</strong><p>Regulares entregadas: ${datos.entregado.regulares} + Coberturas entregadas: ${datos.entregado.coberturas}</p></div>` : ''}
-    ${pieReporte(datos.elaboro, paginaInicial + indice, totalPaginas)}
+    ${indice === datos.paginas.length - 1 && !datos.esPeriodo ? `<div class="cierre"><strong>Total diario entregado: ${datos.entregado.total} ${datos.entregado.total === 1 ? 'comida' : 'comidas'}</strong><p>Regulares entregadas: ${datos.entregado.regulares} + Coberturas entregadas: ${datos.entregado.coberturas}</p></div>` : ''}
+    ${pieReporte(datos.elaboro, paginaInicial + indice, totalPaginas, { compacto: true, empresas: indice === 0 })}
   </section>`).join('');
   if (fragmento) return paginas;
   return documentoReporte({ titulo: 'CICSA_Glovis_Entregas_' + datos.fecha, etiqueta: 'Reporte diario · ' + datos.fecha_texto, paginas });
@@ -118,13 +147,13 @@ export function encabezadoReporte(titulo, periodo, generado) {
 }
 
 // Razones sociales verificadas en la carátula del contrato de suministro Glovis–Alefer.
-export function pieReporte(elaboro, pagina, total) {
-  return `<footer class="pie-institucional">
+export function pieReporte(elaboro, pagina, total, { compacto = false, empresas = true } = {}) {
+  return `<footer class="pie-institucional${compacto ? ' pie-compacto' : ''}">
     <p class="pie-elaboro">Elaboró: ${esc(elaboro || '____________________________')}</p>
-    <div class="pie-empresas"><img src="${LOGO_ALEFER}" alt="Alefer">
+    ${empresas ? `<div class="pie-empresas"><img src="${LOGO_ALEFER}" alt="Alefer">
       <div><b>Proveedor</b><span>Servicio de Comedor y Catering Alefer, S.A. de C.V.</span></div>
       <div><b>Empresa contratante</b><span>Hyundai Glovis México, S. de R.L. de C.V.</span></div>
-    </div>
+    </div>` : ''}
     <div class="pie-meta"><span>Hora local del comedor · America/Mexico_City</span><span>Página ${pagina} de ${total}</span></div>
   </footer>`;
 }
@@ -148,6 +177,18 @@ th,td{text-align:left;vertical-align:top;border:1px solid #aeb7c5;padding:1.4mm;
 @page{size:letter portrait;margin:14mm}
 @media screen and (max-width:650px){.documento{overflow-x:auto;margin:12px}.hoja{min-width:188mm}.barra,.ayuda{margin-left:0;margin-right:0}.barra{padding:12px}.ayuda{padding:0 12px}}
 @media print{body{color:#000;background:white}.barra,.ayuda{display:none}.documento{margin:0;max-width:none}.hoja{padding:0;margin:0;break-after:page;page-break-after:always}.hoja:last-child{break-after:auto;page-break-after:auto}th,td,.metrica,.cierre{border-color:#000}thead{display:table-header-group}tr,.subtotal,footer{break-inside:avoid;page-break-inside:avoid}h2{break-after:avoid;page-break-after:avoid}}
+
+/* Formato compacto aprobado: carta, tablas de 9 pt y contexto repetido. */
+.hoja-entregas .marcas img{height:9mm;width:30mm}.hoja-entregas h1{font-size:14pt}
+.hoja-entregas .encabezado-continuacion .marcas{display:none}.hoja-entregas .encabezado-continuacion h1{font-size:10pt}
+.hoja-entregas .metrica{padding:1.5mm 1mm}.hoja-entregas .metrica strong{font-size:15pt}
+.hoja-entregas table{font-size:9pt;line-height:1.22}.hoja-entregas th{font-size:9pt}
+.hoja-entregas td small{font-size:9pt;line-height:1.22;margin-top:0}
+.hoja-entregas th,.hoja-entregas td{padding:.7mm 1mm;border:0;border-bottom:.2mm solid #ccd4df}
+.hoja-entregas th{background:#eef2f7}.hoja-entregas h2{font-size:9pt;padding:1.5mm 1mm;background:#e2eaf3}
+.hoja-entregas .numero{width:8%}.hoja-entregas .nombre{width:28%}.hoja-entregas .platillo{width:21%}.hoja-entregas .servicio{width:23%}
+.hoja-entregas .pie-compacto{margin-top:2mm;padding-top:1mm}.pie-compacto .pie-empresas{grid-template-columns:20mm 1fr 1fr;gap:3mm;padding-top:1mm;font-size:7pt}
+.pie-compacto .pie-empresas img{width:20mm;height:7mm}.pie-compacto .pie-meta{margin-top:1mm}
 ${estilos}
 </style></head><body><div class="barra"><b>${esc(etiqueta)}</b><button type="button" onclick="window.print()">Imprimir / Guardar PDF</button></div>
 <p class="ayuda">Papel carta, orientación vertical y escala 100 %. Desactiva los encabezados y pies del navegador. Para enviar por correo, elige Guardar como PDF. ${conEstimacion ? 'La carátula incluye espacios de revisión y aprobación para facturación.' : 'Este reporte no requiere firma.'} En celular, desliza la hoja horizontalmente para ver todas las columnas.</p>
