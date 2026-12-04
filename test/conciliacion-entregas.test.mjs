@@ -39,7 +39,7 @@ test('59 entregas: dashboard, PDF diario, periodo y estimación incluyen las 57 
   assert.deepEqual(diario.entregado,{regulares:48,coberturas:11,total:59});assert.equal(diario.pendientes,0);
   assert.equal(diario.grupos.flatMap(g=>g.filas).filter(f=>f.hora_registrada==='Admin').length,57);
   for (const html of [htmlReporteEntregas(diario), htmlReportePeriodo(periodo)]) {
-    const hojas = html.split('<section class="hoja">').slice(1);
+    const hojas = html.split(/<section class="hoja(?: hoja-entregas)?">/).slice(1);
     assert.ok(hojas.some(h => h.includes('<td>Admin</td>')));
     for (const hoja of hojas.filter(h => h.includes('<td>Admin</td>'))) {
       assert.match(hoja, /Admin: Reportada como entregada por el administrador, sin hora real registrada ni puntualidad verificable/);

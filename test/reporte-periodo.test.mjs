@@ -72,7 +72,7 @@ test('periodo concilia servicios y estados sin atribuir faltas de recogida ni de
   assert.ok(paginas.length > 3);
   assert.deepEqual(paginas.map(m => Number(m[1])), paginas.map((_, i) => i + 1));
   assert.ok(paginas.every(m => Number(m[2]) === paginas.length));
-  assert.equal((html.match(/class="cierre"/g) || []).length, 3);
+  assert.equal((html.match(/Total diario entregado:/g) || []).length, 3);
   assert.match(html, /Ana &lt;Caja&gt;/); assert.match(html, /09\/11\/2026 al 11\/11\/2026/);
   assert.match(html, /Hora prevista/); assert.match(html, /Entrega registrada/); assert.match(html, /Pendientes de registro/);
   assert.doesNotMatch(html, /Quién no recoge|Merma|Tiempos de ruta|x-admin-key|<script>/);
@@ -116,14 +116,15 @@ test('paginación del resumen conserva todos los platillos largos y escapa conte
 test('gráfica del periodo usa las respuestas filtradas y el pie identifica las partes y quien elaboró en cada hoja', () => {
   const comidas = datos().map((p, i) => ({ ...p, rating: i < 17 ? 'si' : i < 29 ? 'tal_vez' : i < 34 ? 'no' : null }));
   const d = prepararReportePeriodo('2026-11-07', '2026-11-07', comidas, { elaboro: 'Diana <Operación>' });
-  const html = htmlReportePeriodo(d), hojas = (html.match(/class="hoja"/g) || []).length;
+  const html = htmlReportePeriodo(d), hojas = (html.match(/class="hoja(?: hoja-entregas)?"/g) || []).length;
   assert.match(html, /aria-label="Me gustó mucho: 17\. Estuvo bien: 12\. No me gustó: 5"/);
   assert.match(html, /34 opiniones/);
-  assert.equal((html.match(/class="pie-institucional"/g) || []).length, hojas);
+  assert.equal((html.match(/class="pie-institucional(?: pie-compacto)?"/g) || []).length, hojas);
   assert.equal((html.match(/Elaboró: Diana &lt;Operación&gt;/g) || []).length, hojas);
-  assert.equal((html.match(/alt="Alefer"/g) || []).length, hojas);
-  assert.equal((html.match(/Servicio de Comedor y Catering Alefer, S.A. de C.V./g) || []).length, hojas);
-  assert.equal((html.match(/Hyundai Glovis México, S. de R.L. de C.V./g) || []).length, hojas);
+  const marcas = (html.match(/alt="Alefer"/g) || []).length;
+  assert.ok(marcas > 0 && marcas < hojas);
+  assert.equal((html.match(/Servicio de Comedor y Catering Alefer, S.A. de C.V./g) || []).length, marcas);
+  assert.equal((html.match(/Hyundai Glovis México, S. de R.L. de C.V./g) || []).length, marcas);
   const cobertura = htmlReportePeriodo(prepararReportePeriodo('2026-11-07', '2026-11-07', comidas, { filtros: { servicio: 'cobertura' } }));
   assert.match(cobertura, /Aún no hay opiniones registradas/);
   assert.doesNotMatch(cobertura, /34 opiniones|Me gustó mucho: 17/);

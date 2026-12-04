@@ -4,7 +4,7 @@ import { validarPeriodo } from './comidas.js';
 import { ZONA } from './menu.js';
 import { construirReporte } from './reportes.js';
 import { normalizarSeleccionCocina, seleccionarPedidosCocina, textoSeleccionCocina } from './seleccion-cocina.js';
-import { prepararReporteEntregas, htmlReporteEntregas, documentoReporte, encabezadoReporte, validarElaboro, pieReporte, esc } from './reporte-entregas.js';
+import { prepararReporteEntregas, prepararAnexoEntregas, htmlReporteEntregas, documentoReporte, encabezadoReporte, validarElaboro, pieReporte, esc } from './reporte-entregas.js';
 
 import { validarEstimacion, calcularEstimacion, htmlCaratulaEstimacion, estilosEstimacion } from './caratula-estimacion.js';
 
@@ -78,7 +78,8 @@ function paginasResumen(d) {
 export function htmlReportePeriodo(d) {
   const r = d.resumen, resumen = paginasResumen(d);
   const offset = d.estimacion ? 1 : 0;
-  const totalPaginas = offset + resumen.length + d.dias.reduce((n, dia) => n + dia.paginas.length, 0);
+  const anexo = prepararAnexoEntregas(d.dias);
+  const totalPaginas = offset + resumen.length + anexo.paginas.length;
   const entregadas = r.entrega.entregados + r.entrega.tardios + r.entrega.indeterminados;
   const metricas = [[r.regulares, 'Regulares solicitadas'], [r.coberturas, 'Coberturas solicitadas'], [r.total, 'Total solicitado'],
     [entregadas, 'Entregadas'], [r.entrega.no_entregados, 'Pendientes de registro'], [r.no_surtidos, 'Sin cargo']];
@@ -90,10 +91,6 @@ export function htmlReportePeriodo(d) {
     ${pieReporte(d.elaboro, i + 1 + offset, totalPaginas)}
   </section>`).join('');
   if (d.estimacion) paginas = htmlCaratulaEstimacion(d, totalPaginas) + paginas;
-  let paginaInicial = resumen.length + 1 + offset;
-  for (const dia of d.dias) {
-    paginas += htmlReporteEntregas(dia, { fragmento: true, paginaInicial, totalPaginas });
-    paginaInicial += dia.paginas.length;
-  }
+  paginas += htmlReporteEntregas(anexo, {fragmento:true, paginaInicial:resumen.length+1+offset,totalPaginas});
   return documentoReporte({ titulo: `CICSA_Glovis_Periodo_${d.ini}_${d.fin}`, etiqueta: (d.estimacion ? 'Reporte y estimación · ' : 'Reporte del periodo · ') + d.periodo, paginas, estilos: d.estimacion ? estilosEstimacion : '', conEstimacion: !!d.estimacion });
 }
