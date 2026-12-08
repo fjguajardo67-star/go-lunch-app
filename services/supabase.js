@@ -62,6 +62,11 @@ export async function getEmpleadoPorNumeroIncluyendoBajas(numeroEmpleado) {
   return data?.[0] || null;
 }
 
+export async function catalogoParaProvisional() {
+  return leerPaginas(() => supabase.from('empleados')
+    .select('nombre,numero_empleado').not('numero_empleado', 'like', 'PROV01-%').order('numero_empleado'));
+}
+
 export async function guardarIdentidadProvisional(empleado) {
   return conservarProvisional(supabase, empleado);
 }

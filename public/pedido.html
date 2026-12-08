@@ -2017,10 +2017,16 @@
                  inputmode="text" aria-describedby="login-help login-error" aria-invalid="false">
         </div>
         <div id="provisional-campos" hidden>
-          <label class="login-label" for="nombre-provisional">Nombre completo (obligatorio)</label>
-          <div class="login-input-wrap"><input id="nombre-provisional" type="text" maxlength="120"
-            autocomplete="name" aria-describedby="provisional-ayuda" aria-invalid="false" disabled></div>
-          <p id="provisional-ayuda">Escribe tu nombre y apellidos. Autorizado por el supervisor 10129.</p>
+          <label class="login-label" for="nombre-provisional">Nombre(s) (obligatorio)</label>
+          <div class="login-input-wrap"><input id="nombre-provisional" type="text" maxlength="80"
+            autocomplete="given-name" aria-describedby="provisional-ayuda" aria-invalid="false" disabled></div>
+          <label class="login-label" for="apellido-paterno-provisional">Apellido paterno (obligatorio)</label>
+          <div class="login-input-wrap"><input id="apellido-paterno-provisional" type="text" maxlength="80"
+            autocomplete="family-name" aria-describedby="provisional-ayuda" aria-invalid="false" disabled></div>
+          <label class="login-label" for="apellido-materno-provisional">Apellido materno (opcional)</label>
+          <div class="login-input-wrap"><input id="apellido-materno-provisional" type="text" maxlength="80"
+            autocomplete="off" aria-describedby="provisional-ayuda" aria-invalid="false" disabled></div>
+          <p id="provisional-ayuda">Solo para personal que aún no está en el catálogo. Si ya estás registrado, usa tu número de empleado. Autorizado por el supervisor 10129.</p>
         </div>
         <div class="login-error" id="login-error" role="alert" hidden></div>
         <button class="btn login-primary" id="btn-id" type="submit" aria-busy="false">
@@ -2517,23 +2523,31 @@
   function actualizarProvisional() {
     const activo = !MODO_PRUEBA && $('num').value.trim().toUpperCase() === 'PROV01';
     $('provisional-campos').hidden = !activo;
-    $('nombre-provisional').disabled = !activo;
-    $('nombre-provisional').required = activo;
+    for (const id of ['nombre-provisional','apellido-paterno-provisional','apellido-materno-provisional']) {
+      $(id).disabled = !activo;
+      $(id).required = activo && id !== 'apellido-materno-provisional';
+    }
   }
   function recuperarProvisional(nombre) {
     try { return sessionStorage.getItem('golunch-provisional:' + nombre.toLocaleLowerCase('es')); } catch { return null; }
   }
   $('num').addEventListener('input', actualizarProvisional);
-  $('nombre-provisional').addEventListener('input', () => $('nombre-provisional').setAttribute('aria-invalid', 'false'));
-  $('nombre-provisional').addEventListener('invalid', () => $('nombre-provisional').setAttribute('aria-invalid', 'true'));
+  for (const id of ['nombre-provisional','apellido-paterno-provisional','apellido-materno-provisional']) {
+    $(id).addEventListener('input', () => $(id).setAttribute('aria-invalid', 'false'));
+    $(id).addEventListener('invalid', () => $(id).setAttribute('aria-invalid', 'true'));
+  }
 
   async function identificar() {
     const numero = $('num').value.trim();
     if (!numero) return;
     actualizarProvisional();
-    const nombreProvisional = numero.toUpperCase() === 'PROV01' ? $('nombre-provisional').value.normalize('NFC').trim().replace(/\s+/g, ' ') : '';
-    if (numero.toUpperCase() === 'PROV01' && !nombreProvisional) {
-      $('nombre-provisional').reportValidity(); return;
+    const identidadProvisional = numero.toUpperCase() === 'PROV01' ? {
+      nombres: $('nombre-provisional').value.trim(), apellido_paterno: $('apellido-paterno-provisional').value.trim(),
+      apellido_materno: $('apellido-materno-provisional').value.trim()
+    } : {};
+    const nombreProvisional = Object.values(identidadProvisional).map(x => x.normalize('NFC').trim().replace(/\s+/g, ' ')).join('|');
+    if (numero.toUpperCase() === 'PROV01' && (!identidadProvisional.nombres || !identidadProvisional.apellido_paterno)) {
+      $(identidadProvisional.nombres ? 'apellido-paterno-provisional' : 'nombre-provisional').reportValidity(); return;
     }
 
     $('btn-id').disabled = true;
@@ -2546,7 +2560,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ numero_empleado: numero, modo_prueba: MODO_PRUEBA,
-          nombre_completo: nombreProvisional, token_provisional: recuperarProvisional(nombreProvisional) })
+          ...identidadProvisional, token_provisional: recuperarProvisional(nombreProvisional) })
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'No se pudo verificar tu número.');
@@ -2859,7 +2873,7 @@
     PENDIENTE_RATING = null;
     sel = { opcion_id: null, zona: null, turno: null };
     $('num').value = MODO_PRUEBA ? NUMERO_CLIENTE_PRUEBA : '';
-    $('nombre-provisional').value = '';
+    for (const id of ['nombre-provisional','apellido-paterno-provisional','apellido-materno-provisional']) $(id).value = '';
     actualizarProvisional();
     $('platillos').innerHTML = '';
     $('asig-turno').textContent = '—';

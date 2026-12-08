@@ -1,4 +1,4 @@
-import { esAccesoProvisional, leerProvisional } from './provisional.js';
+import { esAccesoProvisional, leerProvisional, exigirNuevoIngreso } from './provisional.js';
 // services/pedidos.js — Reglas del pedido, comunes a WhatsApp y a la web
 //
 // Aquí vive la única definición de qué es un pedido válido: quién puede pedir,
@@ -173,7 +173,10 @@ export async function crearPedido({ telefono, numero_empleado, opcion_id, zona, 
   if (!validacion.ok) return validacion;
   const { fecha, menu, zonaFinal, turnoFinal } = validacion;
 
-  if (esProvisional) await db.guardarIdentidadProvisional(empleado);
+  if (esProvisional) {
+    exigirNuevoIngreso(empleado.identidad, await db.catalogoParaProvisional());
+    await db.guardarIdentidadProvisional(empleado);
+  }
   const pedido = await db.upsertPedido({
     fecha_menu:        fecha,
     empleado_telefono: empleado.telefono,   // formato canónico del registro

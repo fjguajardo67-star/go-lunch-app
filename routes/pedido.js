@@ -1,4 +1,4 @@
-import { esAccesoProvisional, identificarProvisional } from '../services/provisional.js';
+import { esAccesoProvisional, identificarProvisional, exigirNuevoIngreso } from '../services/provisional.js';
 // routes/pedido.js — API pública que consume la página web del empleado
 //
 // Va montada aparte de /api a propósito: ese router exige ADMIN_KEY y el
@@ -52,7 +52,8 @@ pedidoRouter.post('/identificar', async (req, res) => {
     }
 
     if (esAccesoProvisional(numero_empleado)) {
-      const { empleado, token } = identificarProvisional(req.body.nombre_completo, req.body.token_provisional);
+      const { empleado, token } = identificarProvisional(req.body, req.body.token_provisional);
+      exigirNuevoIngreso(empleado.identidad, await db.catalogoParaProvisional());
       const fecha = await pedidos.fechaServicio();
       const filas = fecha ? await db.getPedidosPorFecha(fecha) : [];
       return res.json({ empleado: { nombre: empleado.nombre, numero_empleado: 'PROV01',
@@ -105,7 +106,7 @@ pedidoRouter.post('/identificar', async (req, res) => {
     });
   } catch (err) {
     console.error('[Pedido] Error identificando empleado:', err);
-    res.status(err.status === 400 ? 400 : 500).json({ error: err.status === 400 ? err.message : 'No se pudo verificar tu número. Intenta de nuevo.' });
+    res.status([400,409].includes(err.status) ? err.status : 500).json({ motivo:err.motivo, error: [400,409].includes(err.status) ? err.message : 'No se pudo verificar tu número. Intenta de nuevo.' });
   }
 });
 

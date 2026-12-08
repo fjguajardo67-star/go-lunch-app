@@ -300,3 +300,22 @@ en la misma pestaña. Otra sesión puede representar otra persona, incluso homó
 no se deduplica por nombre. Revisar con administración antes de repetir un pedido
 ya hecho desde otro dispositivo. El alta interna es idempotente y un fallo al
 guardar comida no activa al empleado ni cuenta una comida.
+
+### Comprobación de nuevo ingreso (solo pedido regular)
+
+PROV01 requiere nombres y apellido paterno; el materno es opcional. El servidor
+firma esos componentes, consulta el catálogo completo al identificar y lo vuelve
+a consultar antes de guardar. Un empleado incorporado durante la sesión tampoco
+puede confirmar con el token anterior. Una coincidencia devuelve 409 sin revelar
+el nombre o número del registro encontrado; un fallo de consulta impide continuar.
+Se incluyen registros inactivos y se excluyen identidades internas PROV01.
+
+La clave de comparación es primer nombre + apellido paterno, sin distinción de
+caja, espacios o acentos (Ñ se mantiene). El segundo nombre y el apellido materno
+no participan. Para «Apellidos, Nombres», la coma determina el orden. Hay registros
+históricos sin coma en ambos órdenes: se consideran ambas interpretaciones y una
+coincidencia posible requiere usar el número real o consultar al supervisor. Los
+apellidos con partículas (de la, de los, del, San, Santa) se comparan completos.
+No se corrige ni reordena el catálogo automáticamente. La regla puede bloquear
+homónimos y no verifica la identidad de quien captura un nombre distinto. Las
+rutas de coberturas conservan sus reglas actuales.

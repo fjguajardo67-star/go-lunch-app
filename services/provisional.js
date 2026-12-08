@@ -13,6 +13,58 @@ export function nombreCompleto(valor) {
   }
   return nombre;
 }
+// Comparación exacta de palabras, sin diferencias de acentos, espacios o caja.
+// Ñ sigue siendo una letra distinta de N.
+export const normalizarNombre = valor => String(valor || '').normalize('NFC').toLocaleLowerCase('es')
+  .replace(/[áéíóúü]/g, c => ({á:'a',é:'e',í:'i',ó:'o',ú:'u',ü:'u'})[c])
+  .trim().replace(/\s+/g, ' ');
+export function identidadProvisional(entrada) {
+  if (!entrada || typeof entrada !== 'object') throw error('Completa nombre(s), apellido paterno y apellido materno, si lo tienes.');
+  const parte = (valor, obligatorio) => {
+    if (typeof valor !== 'string' || valor.length > 80 || /[\p{Cc}\p{Cf}<>|,0-9]/u.test(valor)) throw error('Escribe los nombres y apellidos en sus campos, sin números ni comas.');
+    const texto = valor.normalize('NFC').trim().replace(/\s+/g, ' ');
+    if ((obligatorio || texto) && !/\p{L}/u.test(texto)) throw error('Completa nombre(s) y apellido paterno.');
+    return texto;
+  };
+  const identidad = { nombres: parte(entrada.nombres, true), apellido_paterno: parte(entrada.apellido_paterno, true),
+    apellido_materno: parte(entrada.apellido_materno ?? '', false) };
+  return { ...identidad, nombre: nombreCompleto(Object.values(identidad).filter(Boolean).join(' ')) };
+}
+const particulas = new Set(['de','del','la','las','los','san','santa']);
+function gruposApellido(texto) {
+  const palabras = normalizarNombre(texto).split(' ').filter(Boolean), grupos = [];
+  for (let i=0; i<palabras.length; i++) {
+    const grupo=[palabras[i]];
+    while (particulas.has(palabras[i]) && i+1<palabras.length) grupo.push(palabras[++i]);
+    grupos.push(grupo.join(' '));
+  }
+  return grupos;
+}
+export function coincideRegistrado(identidad, catalogo) {
+  const primero = normalizarNombre(identidad.nombres).split(' ')[0];
+  const paterno = normalizarNombre(identidad.apellido_paterno);
+  return catalogo.some(emp => {
+    if (provisional.esNumero(emp.numero_empleado)) return false;
+    const partes = String(emp.nombre || '').split(',');
+    if (partes.length === 2) {
+      return gruposApellido(partes[0])[0] === paterno && normalizarNombre(partes[1]).split(' ')[0] === primero;
+    }
+    // Catálogo histórico: hay nombres tanto «Apellidos Nombres» como
+    // «Nombres Apellidos». Ante una coincidencia posible, exigir el número real.
+    const grupos = gruposApellido(emp.nombre);
+    if (grupos.length < 2) return false;
+    const apellidoPrimero = grupos[0] === paterno && grupos[grupos.length === 2 ? 1 : 2]?.split(' ')[0] === primero;
+    const nombrePrimero = normalizarNombre(emp.nombre).split(' ')[0] === primero &&
+      grupos[grupos.length === 2 ? 1 : grupos.length-2] === paterno;
+    return apellidoPrimero || nombrePrimero;
+  });
+}
+export function exigirNuevoIngreso(identidad, catalogo) {
+  if (coincideRegistrado(identidad, catalogo)) {
+    throw Object.assign(new Error('El primer nombre y apellido paterno coinciden con el catálogo de empleados. Ingresa con tu número de empleado. Si es otra persona con el mismo nombre, contacta al supervisor.'),
+      {status:409, motivo:'empleado_ya_registrado'});
+  }
+}
 function firma(carga) {
   const secreto = process.env.ENTREGA_SESSION_SECRET || process.env.ADMIN_KEY;
   if (!secreto) throw new Error('Falta configurar la firma de acceso provisional.');
@@ -27,17 +79,17 @@ export function leerProvisional(token) {
   try {
     const d = JSON.parse(Buffer.from(carga, 'base64url').toString('utf8'));
     if (d.scope !== 'pedido-provisional' || d.exp < Date.now() || !Number.isFinite(d.exp) ||
-        !provisional.esNumero(d.numero_empleado) || nombreCompleto(d.nombre) !== d.nombre) return null;
-    return { nombre: d.nombre, numero_empleado: d.numero_empleado,
+        !provisional.esNumero(d.numero_empleado) || identidadProvisional(d.identidad).nombre !== d.nombre) return null;
+    return { nombre: d.nombre, identidad: d.identidad, numero_empleado: d.numero_empleado,
       telefono: 'emp_' + Buffer.from(d.numero_empleado).toString('hex'),
       activo: false, zona_default: null, turno_default: null };
   } catch { return null; }
 }
-export function identificarProvisional(nombre, anterior) {
-  nombre = nombreCompleto(nombre);
+export function identificarProvisional(entrada, anterior) {
+  const identidad = identidadProvisional(entrada), nombre = identidad.nombre;
   const previo = leerProvisional(anterior);
-  if (previo && previo.nombre.toLocaleLowerCase('es') === nombre.toLocaleLowerCase('es')) return { empleado: previo, token: anterior };
-  const carga = Buffer.from(JSON.stringify({ scope: 'pedido-provisional', nombre,
+  if (previo && ['nombres','apellido_paterno','apellido_materno'].every(k => normalizarNombre(previo.identidad[k]) === normalizarNombre(identidad[k]))) return { empleado: previo, token: anterior };
+  const carga = Buffer.from(JSON.stringify({ scope: 'pedido-provisional', nombre, identidad,
     numero_empleado: 'PROV01-' + crypto.randomBytes(16).toString('hex'),
     exp: Date.now() + 7 * 24 * 3600000 })).toString('base64url');
   const token = carga + '.' + firma(carga);
@@ -47,7 +99,8 @@ export function identificarProvisional(nombre, anterior) {
 // La fila interna es un snapshot inmutable. No pertenece a la plantilla activa.
 // ignoreDuplicates permite reintentar sin sustituir el nombre ni el historial.
 export async function conservarProvisional(client, empleado) {
-  const { error: fallo } = await client.from('empleados').upsert(empleado,
+  const { identidad, ...registro } = empleado;
+  const { error: fallo } = await client.from('empleados').upsert(registro,
     { onConflict: 'numero_empleado', ignoreDuplicates: true });
   if (fallo) throw fallo;
 }

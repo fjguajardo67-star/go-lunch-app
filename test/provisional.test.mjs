@@ -4,18 +4,20 @@ import http from 'node:http';
 import express from 'express';
 import ExcelJS from 'exceljs';
 import { Settings } from 'luxon';
-import { identificarProvisional, leerProvisional, nombreCompleto, provisional } from '../services/provisional.js';
+import { identificarProvisional, leerProvisional, nombreCompleto, provisional, coincideRegistrado, identidadProvisional } from '../services/provisional.js';
 import '../public/etiqueta-entrega.js';
 
+const ana={nombres:'Ana María',apellido_paterno:'López',apellido_materno:''};
+const juan={nombres:'Juan',apellido_paterno:'Pérez',apellido_materno:'López'};
 process.env.ADMIN_KEY = 'solo-pruebas-locales';
 test('valida nombre completo, firma independiente, identidad por persona y reintento estable', () => {
   for (const nombre of ['', 'Pedro', '  ', '<script> Ana', 'Ana\nLopez', 'a'.repeat(121)]) assert.throws(() => nombreCompleto(nombre));
   assert.equal(nombreCompleto('  Ana   María López  '), 'Ana María López');
-  const a = identificarProvisional('Ana María López');
-  const b = identificarProvisional('Juan Pérez López', a.token);
+  const a = identificarProvisional(ana);
+  const b = identificarProvisional(juan, a.token);
   assert.notEqual(a.empleado.numero_empleado, b.empleado.numero_empleado);
-  assert.equal(identificarProvisional('Ana María López', a.token).token, a.token);
-  assert.equal(identificarProvisional('ANA MARÍA LÓPEZ', a.token).token, a.token);
+  assert.equal(identificarProvisional(ana, a.token).token, a.token);
+  assert.equal(identificarProvisional({...ana,nombres:'ANA MARÍA',apellido_paterno:'LÓPEZ'}, a.token).token, a.token);
   assert.equal(leerProvisional(a.token + 'x'), null);
   assert.equal(leerProvisional('x.y'), null);
   assert.equal(provisional.numero(a.empleado), '—');
@@ -25,10 +27,12 @@ test('valida nombre completo, firma independiente, identidad por persona y reint
 
 test('API real: dos personas, reintento, consulta, corte, QR e impresos sin altas activas', async () => {
   const empleados = [], pedidos = [];
+  let fallaCatalogo=false;
   const fecha='2026-12-09', menu={fecha,fija_a:'Omelet',fija_b:'Frijoles',fija_c:'Pollo',var_1:'Res',var_2:'Pescado',var_3:'Ensalada'};
   Settings.now=()=>Date.parse('2026-12-08T18:00:00Z');
   const db=http.createServer(async(req,res)=>{
     const u=new URL(req.url,'http://local'),tabla=u.pathname.split('/').at(-1);
+    if(fallaCatalogo && tabla==='empleados' && req.method==='GET'){res.statusCode=500;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({message:'Fallo simulado'}));return;}
     let datos=[];
     if(tabla==='menus') datos=[menu];
     if(tabla==='empleados') datos=empleados;
@@ -42,7 +46,8 @@ test('API real: dos personas, reintento, consulta, corte, QR e impresos sin alta
       }else if(tabla==='pedidos'){
         let p=pedidos.find(p=>p.empleado_telefono===v.empleado_telefono && p.fecha_menu===v.fecha_menu);
         if(p)Object.assign(p,v);else{p={id:pedidos.length+1,...v};pedidos.push(p);}datos=p;
-      }else throw Error('Tabla inesperada '+tabla);
+      }else if(tabla==='accesos')datos=[];
+      else throw Error('Tabla inesperada '+tabla);
     }else{
       for(const [k,v]of u.searchParams)if(v.startsWith('eq.'))datos=datos.filter(d=>String(d[k])===v.slice(3));
       if(tabla==='pedidos')datos=datos.map(p=>({...p,empleados:empleados.find(e=>e.telefono===p.empleado_telefono)}));
@@ -65,8 +70,12 @@ test('API real: dos personas, reintento, consulta, corte, QR e impresos sin alta
   const post=async(path,body)=>{const r=await fetch(url+'/pedido'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return {status:r.status,...await r.json()};};
   try {
     assert.equal((await post('/identificar',{numero_empleado:'PROV01'})).status,400);
-    const a=await post('/identificar',{numero_empleado:'prov01',nombre_completo:'Ana María López'});
-    const b=await post('/identificar',{numero_empleado:'PROV01',nombre_completo:'Juan Pérez López'});
+    fallaCatalogo=true;
+    assert.equal((await post('/identificar',{numero_empleado:'PROV01',...ana})).status,500);
+    assert.equal(empleados.length,0);
+    fallaCatalogo=false;
+    const a=await post('/identificar',{numero_empleado:'prov01',...ana});
+    const b=await post('/identificar',{numero_empleado:'PROV01',...juan});
     assert.equal(a.status,200);assert.equal(empleados.length,0);
     const entrada={numero_empleado:'PROV01',opcion_id:'fija_a',zona:'zona_refris',turno:'turno_a',fecha_esperada:fecha};
     assert.equal((await post('',entrada)).status,404);
@@ -79,7 +88,7 @@ test('API real: dos personas, reintento, consulta, corte, QR e impresos sin alta
     assert.equal((await post('',{...entrada,token_provisional:a.token_provisional,opcion_id:'var_1'})).pedido.id,pa.pedido.id);
     assert.equal(pedidos.length,2);assert.ok(empleados.every(e=>e.activo===false));
     assert.equal(empleados[0].nombre,'Ana María López');
-    const reingreso=await post('/identificar',{numero_empleado:'PROV01',nombre_completo:'Ana María López',token_provisional:a.token_provisional});
+    const reingreso=await post('/identificar',{numero_empleado:'PROV01',...ana,token_provisional:a.token_provisional});
     assert.equal(reingreso.pedido_actual.opcion_id,'var_1');
     assert.equal((await post('/identificar',{numero_empleado:empleados[0].numero_empleado})).status,404);
     assert.deepEqual(await storage.listEmpleados(),[]);
@@ -102,8 +111,32 @@ test('API real: dos personas, reintento, consulta, corte, QR e impresos sin alta
     const dashboard=construirDashboard({fecha,empleados:[],pedidos:comidas});
     assert.equal(dashboard.resumen.activos,0);assert.equal(dashboard.resumen.total_comidas,2);assert.equal(dashboard.resumen.entregados,2);
     assert.match(dashboard.filas[0].nombre,/Autorizado por el supervisor 10129/);
+    // Alta posterior al ingreso: el token anterior no elude la comprobación del POST.
+    empleados.push({numero_empleado:'101',telefono:'emp_313031',nombre:'LÓPEZ MARTÍNEZ, ANA SOFÍA',activo:true});
+    const bloqueado=await post('',{...entrada,token_provisional:a.token_provisional});
+    assert.equal(bloqueado.status,409);assert.match(bloqueado.error,/catálogo/);
+    assert.equal((await post('/identificar',{numero_empleado:'PROV01',...ana})).status,409);
+    assert.equal((await post('/identificar',{numero_empleado:'101'})).status,200);
+    assert.equal(pedidos.length,2);
     Settings.now=()=>Date.parse('2026-12-09T04:00:00Z');
     assert.equal((await post('',{...entrada,token_provisional:a.token_provisional})).status,409);
     assert.equal(pedidos.length,2);
   }finally{Settings.now=()=>Date.now();await new Promise(r=>s.close(r));await new Promise(r=>db.close(r));}
+});
+
+test('primer nombre y paterno: acentos, espacios, segundo nombre distinto y sin confundir materno',()=>{
+  const catalogo=[{nombre:'LÓPEZ PÉREZ, ANA SOFÍA',numero_empleado:'101',activo:false}];
+  assert.equal(coincideRegistrado(ana,catalogo),true);
+  assert.equal(coincideRegistrado({...ana,nombres:'  ana   MARÍA  ',apellido_paterno:'lopez'},catalogo),true);
+  assert.equal(coincideRegistrado({...ana,apellido_paterno:'Pérez'},catalogo),false);
+  assert.equal(coincideRegistrado({...ana,nombres:'Anabel'},catalogo),false);
+  assert.equal(coincideRegistrado({...ana,apellido_paterno:'Lop'},catalogo),false);
+  assert.equal(coincideRegistrado({nombres:'Juan',apellido_paterno:'Pena'},[{nombre:'PEÑA LÓPEZ, JUAN'}]),false);
+  assert.equal(coincideRegistrado(ana,[{nombre:'LÓPEZ PÉREZ, ANA',numero_empleado:'PROV01-'+'a'.repeat(32)}]),false);
+  assert.equal(coincideRegistrado({nombres:'César',apellido_paterno:'De los Santos'},[{nombre:'DE LOS SANTOS TAPIA, CESAR IVAN'}]),true);
+  for(const nombre of ['CISNEROS SANCHEZ DAVID ANTONIO','David Antonio Cisneros Sanchez'])
+    assert.equal(coincideRegistrado({nombres:'David',apellido_paterno:'Cisneros'},[{nombre}]),true);
+  assert.equal(coincideRegistrado({nombres:'Johny',apellido_paterno:'Ortiz'},[{nombre:'JOHNY ORTIZ SOSA'}]),true);
+  assert.throws(()=>identidadProvisional({nombres:'Ana',apellido_paterno:''}));
+  assert.throws(()=>identidadProvisional({nombres:'Ana',apellido_paterno:'Lopez, Perez'}));
 });
