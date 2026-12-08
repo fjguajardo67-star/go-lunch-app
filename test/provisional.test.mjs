@@ -4,7 +4,7 @@ import http from 'node:http';
 import express from 'express';
 import ExcelJS from 'exceljs';
 import { Settings } from 'luxon';
-import { identificarProvisional, leerProvisional, nombreCompleto, provisional, coincideRegistrado, identidadProvisional } from '../services/provisional.js';
+import { identificarProvisional, leerProvisional, nombreCompleto, provisional, coincideRegistrado, identidadProvisional, exigirNuevoIngreso } from '../services/provisional.js';
 import '../public/etiqueta-entrega.js';
 
 const ana={nombres:'Ana María',apellido_paterno:'López',apellido_materno:''};
@@ -112,7 +112,20 @@ test('API real: dos personas, reintento, consulta, corte, QR e impresos sin alta
     assert.equal(dashboard.resumen.activos,0);assert.equal(dashboard.resumen.total_comidas,2);assert.equal(dashboard.resumen.entregados,2);
     assert.match(dashboard.filas[0].nombre,/Autorizado por el supervisor 10129/);
     // Alta posterior al ingreso: el token anterior no elude la comprobación del POST.
+    const invertida={nombres:'López Martínez',apellido_paterno:'Ana María',apellido_materno:''};
+    const previaInvertida=await post('/identificar',{numero_empleado:'PROV01',...invertida});
+    assert.equal(previaInvertida.status,200);
     empleados.push({numero_empleado:'101',telefono:'emp_313031',nombre:'LÓPEZ MARTÍNEZ, ANA SOFÍA',activo:true});
+    for(const respuesta of [
+      await post('/identificar',{numero_empleado:'PROV01',...invertida}),
+      await post('',{...entrada,token_provisional:previaInvertida.token_provisional})
+    ]) {
+      assert.equal(respuesta.status,409);
+      assert.match(respuesta.error,/Revisa tus datos y vuelve a intentar/);
+      assert.equal(respuesta.token_provisional,undefined);
+    }
+    assert.equal(empleados.length,3); // Dos identidades anteriores y el alta real: ninguna nueva.
+    assert.equal(pedidos.length,2);
     const bloqueado=await post('',{...entrada,token_provisional:a.token_provisional});
     assert.equal(bloqueado.status,409);assert.match(bloqueado.error,/catálogo/);
     assert.equal((await post('/identificar',{numero_empleado:'PROV01',...ana})).status,409);
@@ -122,6 +135,28 @@ test('API real: dos personas, reintento, consulta, corte, QR e impresos sin alta
     assert.equal((await post('',{...entrada,token_provisional:a.token_provisional})).status,409);
     assert.equal(pedidos.length,2);
   }finally{Settings.now=()=>Date.now();await new Promise(r=>s.close(r));await new Promise(r=>db.close(r));}
+});
+
+test('bloquea campos invertidos sin alterar la identidad ni confundir coincidencias parciales',()=>{
+  const catalogo=[{nombre:'HERNÁNDEZ CORIA, JUAN CARLOS',numero_empleado:'4642'},
+    {nombre:'DE LOS SANTOS TAPIA, CÉSAR IVÁN',numero_empleado:'200'}];
+  for (const identidad of [
+    {nombres:'Hernandez',apellido_paterno:'Juan'},
+    {nombres:'  HERNÁNDEZ   CORIA ',apellido_paterno:' juan   Carlos ',apellido_materno:''},
+    {nombres:'De los Santos Tapia',apellido_paterno:'Cesar Ivan'}
+  ]) {
+    const copia=structuredClone(identidad);
+    assert.throws(()=>exigirNuevoIngreso(identidad,catalogo),e=>e.status===409 && e.motivo==='revisar_datos_provisional' && /Revisa tus datos/.test(e.message));
+    assert.deepEqual(identidad,copia);
+  }
+  for (const identidad of [
+    {nombres:'Coria',apellido_paterno:'Juan'},
+    {nombres:'Hernandez',apellido_paterno:'Juanito'},
+    {nombres:'Hernan',apellido_paterno:'Juan'},
+    {nombres:'Lucía',apellido_paterno:'Montes'}
+  ]) assert.doesNotThrow(()=>exigirNuevoIngreso(identidad,catalogo));
+  for(const nombre of ['JOHNY ORTIZ SOSA','ORTIZ SOSA JOHNY'])
+    assert.throws(()=>exigirNuevoIngreso({nombres:'Ortiz',apellido_paterno:'Johny'},[{nombre,numero_empleado:'11096'}]),/Revisa tus datos/);
 });
 
 test('primer nombre y paterno: acentos, espacios, segundo nombre distinto y sin confundir materno',()=>{
