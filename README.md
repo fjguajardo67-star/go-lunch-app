@@ -319,3 +319,11 @@ apellidos con partículas (de la, de los, del, San, Santa) se comparan completos
 No se corrige ni reordena el catálogo automáticamente. La regla puede bloquear
 homónimos y no verifica la identidad de quien captura un nombre distinto. Las
 rutas de coberturas conservan sus reglas actuales.
+
+También se comprueba el intercambio de Nombre(s) y Apellido paterno antes de
+permitir identificar o guardar un pedido PROV01. Se compara el primer nombre
+del campo Paterno con el primer grupo de apellido de Nombre(s), conservando
+partículas. Una coincidencia devuelve 409 / revisar_datos_provisional con
+«Revisa tus datos y vuelve a intentar», sin reordenar ni persistir la entrada.
+Admite nombres múltiples y ambos apellidos intercambiados; no compara por
+subcadenas ni por apellido materno. No afecta a accesos normales ni coberturas.

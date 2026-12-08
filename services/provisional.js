@@ -60,6 +60,14 @@ export function coincideRegistrado(identidad, catalogo) {
   });
 }
 export function exigirNuevoIngreso(identidad, catalogo) {
+  // Comprueba el intercambio sin corregir ni guardar la identidad capturada.
+  // También admite ambos apellidos en Nombre(s) y varios nombres en Paterno.
+  const invertida = { nombres: identidad.apellido_paterno,
+    apellido_paterno: gruposApellido(identidad.nombres)[0] || '' };
+  if (coincideRegistrado(invertida, catalogo)) {
+    throw Object.assign(new Error('Revisa tus datos y vuelve a intentar. Escribe tu nombre en «Nombre(s)» y tus apellidos en los campos correspondientes. Si ya estás registrado, usa tu número de empleado.'),
+      {status:409, motivo:'revisar_datos_provisional'});
+  }
   if (coincideRegistrado(identidad, catalogo)) {
     throw Object.assign(new Error('El primer nombre y apellido paterno coinciden con el catálogo de empleados. Ingresa con tu número de empleado. Si es otra persona con el mismo nombre, contacta al supervisor.'),
       {status:409, motivo:'empleado_ya_registrado'});
