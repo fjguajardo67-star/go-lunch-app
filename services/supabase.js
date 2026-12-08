@@ -1,3 +1,4 @@
+import { conservarProvisional, provisional } from './provisional.js';
 import { guardarPeriodoMenu, guardarMenuFecha } from './menu-cobertura.js';
 // services/supabase.js — Conexión y queries a la base de datos
 import { createClient } from '@supabase/supabase-js';
@@ -61,13 +62,18 @@ export async function getEmpleadoPorNumeroIncluyendoBajas(numeroEmpleado) {
   return data?.[0] || null;
 }
 
+export async function guardarIdentidadProvisional(empleado) {
+  return conservarProvisional(supabase, empleado);
+}
+
 export async function listEmpleados() {
   const { data, error } = await supabase
     .from('empleados')
     .select('*')
+    .not('numero_empleado', 'like', 'PROV01-%')
     .order('nombre');
   if (error) throw error;
-  return data;
+  return (data || []).filter(e => !provisional.esNumero(e.numero_empleado));
 }
 
 export async function listEmpleadosActivos() {
@@ -85,6 +91,7 @@ export async function upsertEmpleado(emp) {
 }
 
 export async function setEmpleadoActivo(telefono, activo) {
+  protegerProvisional(telefono);
   const { data, error } = await supabase
     .from('empleados')
     .update({ activo })
@@ -109,6 +116,7 @@ export async function contarPedidosDeEmpleado(telefono) {
 }
 
 export async function deleteEmpleado(telefono) {
+  protegerProvisional(telefono);
   const { error } = await supabase
     .from('empleados')
     .delete()
@@ -122,6 +130,7 @@ export async function deleteEmpleado(telefono) {
 // por el ON DELETE CASCADE. Aquí se actualiza la llave en su lugar y los
 // pedidos viajan con ella gracias al ON UPDATE CASCADE (ver schema.sql).
 export async function cambiarTelefonoEmpleado(telefonoActual, telefonoNuevo) {
+  protegerProvisional(telefonoActual);
   const nuevo = formatoCanonico(telefonoNuevo);
 
   // A quién estamos editando. Sin filtrar por activo: un empleado dado de baja
@@ -1096,4 +1105,10 @@ export async function confirmarEntregasAdmin(d) {
   if (error) throw error;
   if (data?.ok !== true) throw new Error('La base no confirmó el lote.');
   return data;
+}
+
+function protegerProvisional(telefono) {
+  if (String(telefono).startsWith('emp_') && provisional.esNumero(Buffer.from(String(telefono).slice(4), 'hex').toString())) {
+    throw Object.assign(new Error('La identidad provisional conserva el nombre original del pedido.'), {status:409});
+  }
 }

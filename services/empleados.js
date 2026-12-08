@@ -1,3 +1,4 @@
+import { provisional, esAccesoProvisional } from './provisional.js';
 import { diezDigitos, esClaveInterna, formatoCanonico, variantesTelefono } from './telefono.js';
 
 const fallo = (mensaje, status = 400) => Object.assign(new Error(mensaje), { status });
@@ -8,6 +9,7 @@ export async function guardarEmpleado(client, entrada) {
   const nombre = String(entrada.nombre ?? '').trim();
   const numero = String(entrada.numero_empleado ?? '').trim();
   const telefono = String(entrada.telefono ?? '').trim();
+  if (esAccesoProvisional(numero) || provisional.esNumero(numero)) throw fallo('PROV01 es un acceso provisional; no se registra ni modifica como empleado.');
   if (!nombre || !numero) throw fallo('Completa nombre y número de empleado.');
   if (telefono && !esClaveInterna(telefono) && diezDigitos(telefono).length !== 10) {
     throw fallo('El teléfono es opcional; si lo capturas debe tener 10 dígitos.');

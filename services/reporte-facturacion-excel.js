@@ -1,3 +1,4 @@
+import { provisional } from './provisional.js';
 import ExcelJS from 'exceljs';
 import { DateTime } from 'luxon';
 import { ZONAS } from './menu.js';
@@ -31,7 +32,7 @@ export async function crearExcelFacturacion(ini, fin, valorCosto, comidas, opcio
   const anchos = [15, 21, 21, 22, 20, 22, 18, 21, 22];
   const resumen = encabezado(wb, 'Resumen_Facturacion', 'Reporte de facturación de comidas', anchos, d, imagenes);
   const filas = elegidas.map(p => [
-    fechaExcel(p.fecha_menu), String(p.empleados?.numero_empleado ?? ''), p.empleados?.nombre || null,
+    fechaExcel(p.fecha_menu), provisional.numero(p), provisional.nombre(p) || null,
     p.opcion_texto || p.opcion_id || null, p.tipo === 'cobertura' ? 'Cobertura' : 'Regular', p.folio || null,
     turno(p.turno), ZONAS[p.zona] || 'Sin zona', horaExcel(horaComida(p)),
     p.no_surtido_en ? etiquetaIncidencia(p) + ' · Sin cargo' : sinHoraEntrega(p) ? ENTREGA_ADMINISTRADOR : entregada(p) ? 'Entregado' : 'Pendiente de registro',

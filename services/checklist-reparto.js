@@ -1,3 +1,4 @@
+import { provisional } from './provisional.js';
 // Lista de salida en carta: una combinación de turno/zona por lote.
 import { DateTime } from 'luxon';
 import { ZONA, ZONAS, TURNOS, OPCIONES_VALIDAS, OPCION_LABELS, horaTexto } from './menu.js';
@@ -61,8 +62,8 @@ export function prepararChecklistReparto(fecha, pedidos, seleccion = {}) {
     const clave = JSON.stringify([pedido.turno ?? null, pedido.zona ?? null]);
     if (!grupos.has(clave)) grupos.set(clave, { turno: pedido.turno, zona: pedido.zona, filas: [] });
     grupos.get(clave).filas.push({
-      numero: String(pedido.empleados?.numero_empleado ?? ''),
-      nombre: String(pedido.empleados?.nombre || 'Sin nombre'),
+      numero: provisional.numero(pedido),
+      nombre: provisional.nombre(pedido) || 'Sin nombre',
       opcion_id: String(pedido.opcion_id ?? ''),
       opcion: pedido.tipo === 'cobertura' ? (/^especial_[123]$/.test(pedido.opcion_id) ? 'Cobertura ' + pedido.opcion_id.at(-1) : 'Cobertura') : Object.hasOwn(OPCION_LABELS, pedido.opcion_id) ? OPCION_LABELS[pedido.opcion_id] : (pedido.opcion_texto ? 'Otra opción' : 'Sin opción'),
       platillo: String(pedido.opcion_texto || 'Sin platillo registrado'),

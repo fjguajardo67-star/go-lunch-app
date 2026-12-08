@@ -1,3 +1,4 @@
+import { provisional } from './provisional.js';
 import { DateTime } from 'luxon';
 import { MOTIVOS_TARDIA, ZONA as ZONA_COMEDOR } from './menu.js';
 import { contarServicios, limiteComida, tardiaComida, horaComida } from './comidas.js';
@@ -114,7 +115,7 @@ export function construirReporte(ini, fin, pedidos, ahora = DateTime.now()) {
       rating_elegibles: pedidos.filter(p => p.tipo !== 'cobertura' && !noSurtida(p)).length,
       no_surtidos: pedidos.filter(noSurtida).length,
       incidencias: pedidos.filter(noSurtida).map(p => ({ fecha:p.fecha_menu, tipo:p.tipo || 'regular', folio:p.folio || null,
-        numero_empleado:p.empleados?.numero_empleado || '', nombre:p.empleados?.nombre || '',
+        numero_empleado:provisional.numero(p), nombre:provisional.nombre(p),
         platillo:p.opcion_texto || p.opcion_id, turno:p.turno, zona:p.zona,
         clase:p.no_surtido_clase, etiqueta:etiquetaIncidencia(p), motivo:p.no_surtido_motivo, registrado_en:p.no_surtido_en, registrado_por:p.no_surtido_por })),
       // Ordenados para graficar sin que el cliente tenga que hacerlo
@@ -171,8 +172,8 @@ export function construirReporte(ini, fin, pedidos, ahora = DateTime.now()) {
         .map(([id, n]) => ({ motivo: MOTIVOS_TARDIA[id] || 'Sin motivo indicado', veces: n })),
 
       sin_confirmacion: pedidos.filter(p => !noSurtida(p) && !entregada(p)).map(p => ({
-        fecha: p.fecha_menu, numero_empleado: p.empleados?.numero_empleado || '',
-        nombre: p.empleados?.nombre || '', platillo: p.opcion_texto || p.opcion_id,
+        fecha: p.fecha_menu, numero_empleado: provisional.numero(p),
+        nombre: provisional.nombre(p), platillo: p.opcion_texto || p.opcion_id,
         tipo: p.tipo || 'regular', folio: p.folio || '', turno: p.turno, zona: p.zona, horario: horaComida(p)
       })),
       ruta: {

@@ -2016,6 +2016,12 @@
           <input type="text" id="num" placeholder="01428" autocomplete="off" required
                  inputmode="text" aria-describedby="login-help login-error" aria-invalid="false">
         </div>
+        <div id="provisional-campos" hidden>
+          <label class="login-label" for="nombre-provisional">Nombre completo (obligatorio)</label>
+          <div class="login-input-wrap"><input id="nombre-provisional" type="text" maxlength="120"
+            autocomplete="name" aria-describedby="provisional-ayuda" aria-invalid="false" disabled></div>
+          <p id="provisional-ayuda">Escribe tu nombre y apellidos. Autorizado por el supervisor 10129.</p>
+        </div>
         <div class="login-error" id="login-error" role="alert" hidden></div>
         <button class="btn login-primary" id="btn-id" type="submit" aria-busy="false">
           <span class="login-arrow" aria-hidden="true">
@@ -2265,7 +2271,7 @@
           </div>
 
           <div class="confirm-employee">
-            <span class="confirm-label">Número de empleado</span>
+            <span class="confirm-label" id="r-identidad-label">Número de empleado</span>
             <span id="r-emp">—</span>
           </div>
         </section>
@@ -2508,9 +2514,27 @@
     $('ajustar-sub').textContent = 'Elige una zona y un turno para recorrer la simulación.';
   }
 
+  function actualizarProvisional() {
+    const activo = !MODO_PRUEBA && $('num').value.trim().toUpperCase() === 'PROV01';
+    $('provisional-campos').hidden = !activo;
+    $('nombre-provisional').disabled = !activo;
+    $('nombre-provisional').required = activo;
+  }
+  function recuperarProvisional(nombre) {
+    try { return sessionStorage.getItem('golunch-provisional:' + nombre.toLocaleLowerCase('es')); } catch { return null; }
+  }
+  $('num').addEventListener('input', actualizarProvisional);
+  $('nombre-provisional').addEventListener('input', () => $('nombre-provisional').setAttribute('aria-invalid', 'false'));
+  $('nombre-provisional').addEventListener('invalid', () => $('nombre-provisional').setAttribute('aria-invalid', 'true'));
+
   async function identificar() {
     const numero = $('num').value.trim();
     if (!numero) return;
+    actualizarProvisional();
+    const nombreProvisional = numero.toUpperCase() === 'PROV01' ? $('nombre-provisional').value.normalize('NFC').trim().replace(/\s+/g, ' ') : '';
+    if (numero.toUpperCase() === 'PROV01' && !nombreProvisional) {
+      $('nombre-provisional').reportValidity(); return;
+    }
 
     $('btn-id').disabled = true;
     $('btn-id').setAttribute('aria-busy', 'true');
@@ -2521,11 +2545,15 @@
       const r = await fetch(API_BASE + '/pedido/identificar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ numero_empleado: numero, modo_prueba: MODO_PRUEBA })
+        body: JSON.stringify({ numero_empleado: numero, modo_prueba: MODO_PRUEBA,
+          nombre_completo: nombreProvisional, token_provisional: recuperarProvisional(nombreProvisional) })
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'No se pudo verificar tu número.');
       empleado = d;
+      if (d.token_provisional) {
+        try { sessionStorage.setItem('golunch-provisional:' + nombreProvisional.toLocaleLowerCase('es'), d.token_provisional); } catch {}
+      }
     } catch (e) {
       mostrarAviso(e.message, 'err');
       $('btn-id').disabled = false;
@@ -2538,6 +2566,7 @@
     $('btn-id').setAttribute('aria-busy', 'false');
     $('btn-id-label').textContent = 'Continuar';
 
+    $('ajustar-sub').textContent = empleado.token_provisional ? 'Elige dónde y en qué turno recibirás tu comida.' : MODO_PRUEBA ? 'Elige una zona y un turno para recorrer la simulación.' : 'Solo si hoy cubres otro turno o zona. Tu registro en RRHH no cambia.';
     const emp = empleado.empleado;
     const previo = empleado.pedido_actual;
 
@@ -2696,6 +2725,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           numero_empleado: empleado.empleado.numero_empleado,
+          token_provisional: empleado.token_provisional,
           opcion_id: sel.opcion_id,
           zona: sel.zona,
           turno: sel.turno,
@@ -2751,7 +2781,9 @@
       $('r-platillo').textContent = d.resumen.platillo;
       $('r-turno').textContent    = d.resumen.turno;
       $('r-zona').textContent     = d.resumen.zona;
-      $('r-emp').textContent      = '#' + d.empleado.numero_empleado;
+      $('r-identidad-label').textContent = empleado.token_provisional ? 'Nombre completo' : 'Número de empleado';
+      $('r-emp').textContent = empleado.token_provisional
+        ? d.empleado.nombre + ' · Autorizado por el supervisor 10129' : '#' + d.empleado.numero_empleado;
       $('r-nota').innerHTML = esPrueba
         ? 'Prueba otra combinación de <b>zona, turno o platillo</b> usando el botón de abajo.'
         : 'Puedes cambiarlo hasta las <b>' + d.resumen.corte +
@@ -2827,6 +2859,8 @@
     PENDIENTE_RATING = null;
     sel = { opcion_id: null, zona: null, turno: null };
     $('num').value = MODO_PRUEBA ? NUMERO_CLIENTE_PRUEBA : '';
+    $('nombre-provisional').value = '';
+    actualizarProvisional();
     $('platillos').innerHTML = '';
     $('asig-turno').textContent = '—';
     $('asig-hora').textContent = '—';

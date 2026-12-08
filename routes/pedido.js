@@ -1,3 +1,4 @@
+import { esAccesoProvisional, identificarProvisional } from '../services/provisional.js';
 // routes/pedido.js — API pública que consume la página web del empleado
 //
 // Va montada aparte de /api a propósito: ese router exige ADMIN_KEY y el
@@ -50,6 +51,15 @@ pedidoRouter.post('/identificar', async (req, res) => {
       });
     }
 
+    if (esAccesoProvisional(numero_empleado)) {
+      const { empleado, token } = identificarProvisional(req.body.nombre_completo, req.body.token_provisional);
+      const fecha = await pedidos.fechaServicio();
+      const filas = fecha ? await db.getPedidosPorFecha(fecha) : [];
+      return res.json({ empleado: { nombre: empleado.nombre, numero_empleado: 'PROV01',
+        zona_default: null, turno_default: null }, token_provisional: token,
+        pedido_actual: filas.find(p => p.empleado_telefono === empleado.telefono) || null,
+        por_calificar: null });
+    }
     const empleado = await db.getEmpleadoPorNumero(numero_empleado);
     if (!empleado) {
       return res.status(404).json({
@@ -95,7 +105,7 @@ pedidoRouter.post('/identificar', async (req, res) => {
     });
   } catch (err) {
     console.error('[Pedido] Error identificando empleado:', err);
-    res.status(500).json({ error: 'No se pudo verificar tu número. Intenta de nuevo.' });
+    res.status(err.status === 400 ? 400 : 500).json({ error: err.status === 400 ? err.message : 'No se pudo verificar tu número. Intenta de nuevo.' });
   }
 });
 
@@ -123,7 +133,7 @@ pedidoRouter.post('/rating', async (req, res) => {
 // se hereda la asignación de RRHH.
 pedidoRouter.post('/', async (req, res) => {
   try {
-    const { numero_empleado, opcion_id, zona, turno, fecha_esperada, modo_prueba } = req.body || {};
+    const { numero_empleado, opcion_id, zona, turno, fecha_esperada, modo_prueba, token_provisional } = req.body || {};
     if (!numero_empleado || !opcion_id) {
       return res.status(400).json({ error: 'Falta tu número de empleado o el platillo.' });
     }
@@ -143,7 +153,7 @@ pedidoRouter.post('/', async (req, res) => {
 
     const resultado = modo_prueba === true
       ? await pedidos.crearPedidoPrueba({ numero_empleado, opcion_id, zona, turno, fecha_esperada })
-      : await pedidos.crearPedido({ numero_empleado, opcion_id, zona, turno, fecha_esperada });
+      : await pedidos.crearPedido({ numero_empleado, opcion_id, zona, turno, fecha_esperada, token_provisional });
 
     if (!resultado.ok) {
       // 404 si no lo conocemos, 409 si el comedor ya cerró o el estado quedó

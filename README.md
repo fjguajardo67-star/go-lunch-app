@@ -278,3 +278,25 @@ consultando solo el menú de su día y las coberturas conservan el corte 14:45.
 Migración: `supabase/migrations/20261107014010_menu_cobertura_vigencia.sql`.
 La migración aditiva se aplica antes del código; no publica ni modifica el
 contenido de menús existentes. La cuenta gerente conserva menús en solo lectura.
+
+## Acceso provisional PROV01
+
+PROV01 solicita nombre completo y usa las mismas reglas de fecha, zona, turno,
+menú y corte del pedido regular. La leyenda fija «Autorizado por el supervisor
+10129» representa una autorización general, no una aprobación individual ni una
+entrega. No existen PROV02 ni números ficticios 1111/2222.
+
+Cada sesión provisional firmada conserva un nombre inmutable y una referencia
+aleatoria PROV01-<32 hex>. Al confirmar, se guarda una identidad interna inactiva
+con clave emp_<hex>, compatible con las relaciones y el QR existentes. No aparece
+en plantilla ni permite acceso regular. La administración no puede renombrar,
+activar ni eliminar estas identidades desde las rutas de empleados. El nombre y
+la leyenda se muestran en pedidos e impresos; la referencia solo identifica el
+QR. No requiere migración ni modificar registros existentes.
+
+La firma usa ENTREGA_SESSION_SECRET (o ADMIN_KEY), scope propio y vigencia de siete
+días. sessionStorage conserva el token por nombre para reintentos y modificaciones
+en la misma pestaña. Otra sesión puede representar otra persona, incluso homónima:
+no se deduplica por nombre. Revisar con administración antes de repetir un pedido
+ya hecho desde otro dispositivo. El alta interna es idempotente y un fallo al
+guardar comida no activa al empleado ni cuenta una comida.

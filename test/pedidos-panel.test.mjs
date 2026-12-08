@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import '../public/operacion.js';
+import '../public/provisional.js';
 import '../public/incidencias-tipos.js';
 const html=readFileSync(new URL('../public/admin.html',import.meta.url),'utf8');
 const codigo=html.slice(html.indexOf('  const servicioPedidos ='),html.indexOf('  // ── Carga masiva'));
 function panel(api) {
  const elementos=Object.fromEntries(['pe-fecha','pe-numero','pedidosBox','pedidosEstado','pedidosFolios'].map(id=>[id,{value:id === 'pe-numero' ? '' : '2026-11-18',innerHTML:'',textContent:'',atributos:{},setAttribute(k,v){this.atributos[k]=v;},removeAttribute(k){delete this.atributos[k];}}]));
  let servicioActual='';
- const ctx=vm.createContext({api,Date,Intl,URLSearchParams,GoLunchOperacion,GoLunchTiposIncidencia,PANEL_ROL:'admin',fechaComedor:()=> '2026-11-18',document:{getElementById:id=>elementos[id],querySelector:()=>({value:servicioActual})}});
+ const ctx=vm.createContext({api,Date,Intl,URLSearchParams,GoLunchOperacion,GoLunchTiposIncidencia,GoLunchProvisional,PANEL_ROL:'admin',fechaComedor:()=> '2026-11-18',document:{getElementById:id=>elementos[id],querySelector:()=>({value:servicioActual})}});
  const escapar=html.match(/  function escaparHtml\(s\) \{[\s\S]*?\n  }/)[0];
  const horario=html.match(/  const horarioServicio = p => \{[\s\S]*?\n  };/)[0];
  const servicio=html.match(/  const servicioTexto = p => .*;/)[0];

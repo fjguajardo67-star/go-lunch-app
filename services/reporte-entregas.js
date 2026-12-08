@@ -1,3 +1,4 @@
+import { provisional } from './provisional.js';
 // Reporte para el cliente: solo entregas registradas, una fila por comida.
 import { readFileSync } from 'node:fs';
 import { DateTime } from 'luxon';
@@ -64,7 +65,7 @@ export function prepararReporteEntregas(fecha, comidas, { elaboro = '', ahora = 
     const hora = DateTime.fromISO(p.entregado_en, { zone: ZONA });
     const registrada = DateTime.fromISO(p.no_surtido_en || '', { zone: ZONA });
     grupos.get(clave).filas.push({
-      numero: String(p.empleados?.numero_empleado || 'Sin número'), nombre: p.empleados?.nombre || 'Sin nombre',
+      numero: provisional.numero(p) || 'Sin número', nombre: provisional.nombre(p) || 'Sin nombre',
       platillo: p.opcion_texto || p.opcion_id || 'Sin platillo registrado',
       tipo: p.tipo || 'regular', servicio: p.tipo === 'cobertura' ? (p.origen === 'extraordinaria' ? 'Cobertura extraordinaria' : 'Cobertura') : 'Regular',
       incidencia_etiqueta: etiquetaIncidencia(p), folio: p.folio || null, horario: horarioComida(p, fecha),

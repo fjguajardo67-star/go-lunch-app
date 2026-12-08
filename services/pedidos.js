@@ -1,3 +1,4 @@
+import { esAccesoProvisional, leerProvisional } from './provisional.js';
 // services/pedidos.js — Reglas del pedido, comunes a WhatsApp y a la web
 //
 // Aquí vive la única definición de qué es un pedido válido: quién puede pedir,
@@ -160,8 +161,9 @@ function respuestaPedido({ empleado, pedido, fecha, zonaFinal, turnoFinal, modoP
 // Es OPCIONAL en esta función a propósito: WhatsApp entra por aquí sin
 // pantalla que se pueda quedar vieja, así que no tiene qué declarar. Quien la
 // exige es la ruta web (routes/pedido.js), que sí tiene ese riesgo.
-export async function crearPedido({ telefono, numero_empleado, opcion_id, zona, turno, fecha_esperada }) {
-  const empleado = await identificar({ telefono, numero_empleado });
+export async function crearPedido({ telefono, numero_empleado, opcion_id, zona, turno, fecha_esperada, token_provisional }) {
+  const esProvisional = esAccesoProvisional(numero_empleado);
+  const empleado = esProvisional ? leerProvisional(token_provisional) : await identificar({ telefono, numero_empleado });
   if (!empleado) {
     return rechazo('no_registrado',
       'No estás registrado en el sistema de comedor CICSA. Contacta a Recursos Humanos.');
@@ -171,6 +173,7 @@ export async function crearPedido({ telefono, numero_empleado, opcion_id, zona, 
   if (!validacion.ok) return validacion;
   const { fecha, menu, zonaFinal, turnoFinal } = validacion;
 
+  if (esProvisional) await db.guardarIdentidadProvisional(empleado);
   const pedido = await db.upsertPedido({
     fecha_menu:        fecha,
     empleado_telefono: empleado.telefono,   // formato canónico del registro
