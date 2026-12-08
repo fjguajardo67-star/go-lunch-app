@@ -1,3 +1,4 @@
+import { provisional } from './provisional.js';
 import '../public/etiqueta-entrega.js';
 import { normalizarSeleccionCocina, seleccionarPedidosCocina, textoSeleccionCocina, resumirPedidosCocina } from './seleccion-cocina.js';
 import { prepararChecklistReparto, validarFechaChecklist } from './checklist-reparto.js';
@@ -200,7 +201,7 @@ export function htmlEtiquetas({ fecha, ancho = ANCHO_ETIQUETA, alto = ALTO_ETIQU
         <div class="platillo">${esc(p.opcion_texto || p.opcion_id)}</div>
       </div>
       ${qr ? `<div class="qr" data-codigo="${esc(codigo)}"></div>` : ''}
-      <div class="identificacion"><span>Empleado #${esc(numero || '—')}</span><span>${esc(fechaCorta)}</span>${cobertura ? `<span class="recibe">Cobertura · Recibe: ${esc(p.responsable_nombre)} #${esc(p.responsable_numero)}</span>` : ''}</div>
+      <div class="identificacion"><span>${provisional.es(p) ? 'Ingreso provisional' : 'Empleado #' + esc(numero || '—')}</span><span>${esc(fechaCorta)}</span>${provisional.es(p) ? `<span class="recibe">${esc(provisional.leyenda)}</span>` : ''}${cobertura ? `<span class="recibe">Cobertura · Recibe: ${esc(p.responsable_nombre)} #${esc(p.responsable_numero)}</span>` : ''}</div>
     </div>${conMarco ? '</div>' : ''}`;
   }).join('');
 

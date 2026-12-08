@@ -1,3 +1,4 @@
+import { provisional } from './provisional.js';
 import { DateTime } from 'luxon';
 import { claveEmpleado } from './telefono.js';
 import { esEntregaTardia, toleranciaEntrega, ZONA } from './menu.js';
@@ -46,8 +47,8 @@ export function construirDashboard({fecha, empleados, pedidos, coberturas = [], 
       id:p.id, no_surtido_clase:p.no_surtido_clase, incidencia_etiqueta:etiquetaIncidencia(p), no_surtido_en:p.no_surtido_en || null, no_surtido_motivo:p.no_surtido_motivo || null, no_surtido_por:p.no_surtido_por || null,
       tipo, origen: especial ? p.origen || 'supervisor' : 'regular',
       folio: especial ? p.folio || null : null,
-      nombre: (especial ? p.empleado_nombre_snapshot : p.empleados?.nombre) || emp?.nombre || 'Empleado sin nombre',
-      numero_empleado: nro || emp?.numero_empleado || null,
+      nombre: (especial ? p.empleado_nombre_snapshot : provisional.nombre(p)) || emp?.nombre || 'Empleado sin nombre',
+      numero_empleado: provisional.es(p) ? null : nro || emp?.numero_empleado || null,
       platillo: p.opcion_texto || p.opcion_id,
       zona: p.zona, turno: p.turno,
       entrega_programada_en: programada,

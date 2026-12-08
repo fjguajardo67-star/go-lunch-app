@@ -1439,6 +1439,7 @@
 </div>
 <iframe id="cov-print-frame" class="cov-print-frame" title="Impresión automática de comanda de cobertura"></iframe>
 
+<script src="/provisional.js"></script>
 <script src="/operacion.js"></script>
 <script src="/fechas-comedor.js"></script>
 <script src="/menu-cobertura-semanal.js"></script>
@@ -2294,7 +2295,7 @@
         const puede = !p.no_surtido_en && (PANEL_ROL === 'admin' || (PANEL_ROL === 'gerente' && f <= fechaComedor()));
         const entrega = estadoPedidoHtml(p) + (puede ? '<button class="dash-incidencia" type="button" onclick="incidenciaPedido(' + indice + ')" aria-label="Registrar incidencia de ' + escaparHtml(p.empleados?.nombre) + ', ' + escaparHtml(p.opcion_texto) + ', ' + escaparHtml(p.folio || 'regular') + '">Registrar incidencia</button>' : '');
         const turno = p.turno === 'turno_a' ? 'Turno A' : p.turno === 'turno_b' ? 'Turno B' : 'Sin turno';
-        h += `<tr><th scope="row">${escaparHtml(p.empleados?.nombre) || '—'}<small>N.º ${escaparHtml(p.empleados?.numero_empleado) || '—'}</small></th><td>${servicioTexto(p)}${p.folio ? '<button type="button" class="pedido-folio-link" onclick="abrirFolioPedido(this)" data-folio="' + escaparHtml(p.folio) + '">' + escaparHtml(p.folio) + '</button>' : ''}</td><td>${escaparHtml(p.opcion_texto)}</td><td>${escaparHtml(zonaTxt(p.zona))}</td><td>${turno}</td><td>${escaparHtml(horarioServicio(p))}</td><td>${entrega}</td></tr>`;
+        h += `<tr><th scope="row">${escaparHtml(p.empleados?.nombre) || '—'}<small>${GoLunchProvisional.es(p) ? GoLunchProvisional.leyenda : 'N.º ' + (escaparHtml(p.empleados?.numero_empleado) || '—')}</small></th><td>${servicioTexto(p)}${p.folio ? '<button type="button" class="pedido-folio-link" onclick="abrirFolioPedido(this)" data-folio="' + escaparHtml(p.folio) + '">' + escaparHtml(p.folio) + '</button>' : ''}</td><td>${escaparHtml(p.opcion_texto)}</td><td>${escaparHtml(zonaTxt(p.zona))}</td><td>${turno}</td><td>${escaparHtml(horarioServicio(p))}</td><td>${entrega}</td></tr>`;
       }
       const regulares = r.comidas.filter(p => p.tipo !== 'cobertura').length;
       estado.textContent = `${r.count} ${r.count === 1 ? 'comida' : 'comidas'}: ${regulares} ${regulares === 1 ? 'regular' : 'regulares'} + ${r.count - regulares} ${r.count - regulares === 1 ? 'cobertura' : 'coberturas'}. Entregadas: ${entregados} · Pendientes de registro: ${r.count - entregados - noSurtidos} · Sin cargo: ${noSurtidos}.`;

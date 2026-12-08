@@ -2016,6 +2016,18 @@
           <input type="text" id="num" placeholder="01428" autocomplete="off" required
                  inputmode="text" aria-describedby="login-help login-error" aria-invalid="false">
         </div>
+        <div id="provisional-campos" hidden>
+          <label class="login-label" for="nombre-provisional">Nombre(s) (obligatorio)</label>
+          <div class="login-input-wrap"><input id="nombre-provisional" type="text" maxlength="80"
+            autocomplete="given-name" aria-describedby="provisional-ayuda" aria-invalid="false" disabled></div>
+          <label class="login-label" for="apellido-paterno-provisional">Apellido paterno (obligatorio)</label>
+          <div class="login-input-wrap"><input id="apellido-paterno-provisional" type="text" maxlength="80"
+            autocomplete="family-name" aria-describedby="provisional-ayuda" aria-invalid="false" disabled></div>
+          <label class="login-label" for="apellido-materno-provisional">Apellido materno (opcional)</label>
+          <div class="login-input-wrap"><input id="apellido-materno-provisional" type="text" maxlength="80"
+            autocomplete="off" aria-describedby="provisional-ayuda" aria-invalid="false" disabled></div>
+          <p id="provisional-ayuda">Solo para personal que aún no está en el catálogo. Si ya estás registrado, usa tu número de empleado. Autorizado por el supervisor 10129.</p>
+        </div>
         <div class="login-error" id="login-error" role="alert" hidden></div>
         <button class="btn login-primary" id="btn-id" type="submit" aria-busy="false">
           <span class="login-arrow" aria-hidden="true">
@@ -2265,7 +2277,7 @@
           </div>
 
           <div class="confirm-employee">
-            <span class="confirm-label">Número de empleado</span>
+            <span class="confirm-label" id="r-identidad-label">Número de empleado</span>
             <span id="r-emp">—</span>
           </div>
         </section>
@@ -2508,9 +2520,35 @@
     $('ajustar-sub').textContent = 'Elige una zona y un turno para recorrer la simulación.';
   }
 
+  function actualizarProvisional() {
+    const activo = !MODO_PRUEBA && $('num').value.trim().toUpperCase() === 'PROV01';
+    $('provisional-campos').hidden = !activo;
+    for (const id of ['nombre-provisional','apellido-paterno-provisional','apellido-materno-provisional']) {
+      $(id).disabled = !activo;
+      $(id).required = activo && id !== 'apellido-materno-provisional';
+    }
+  }
+  function recuperarProvisional(nombre) {
+    try { return sessionStorage.getItem('golunch-provisional:' + nombre.toLocaleLowerCase('es')); } catch { return null; }
+  }
+  $('num').addEventListener('input', actualizarProvisional);
+  for (const id of ['nombre-provisional','apellido-paterno-provisional','apellido-materno-provisional']) {
+    $(id).addEventListener('input', () => $(id).setAttribute('aria-invalid', 'false'));
+    $(id).addEventListener('invalid', () => $(id).setAttribute('aria-invalid', 'true'));
+  }
+
   async function identificar() {
     const numero = $('num').value.trim();
     if (!numero) return;
+    actualizarProvisional();
+    const identidadProvisional = numero.toUpperCase() === 'PROV01' ? {
+      nombres: $('nombre-provisional').value.trim(), apellido_paterno: $('apellido-paterno-provisional').value.trim(),
+      apellido_materno: $('apellido-materno-provisional').value.trim()
+    } : {};
+    const nombreProvisional = Object.values(identidadProvisional).map(x => x.normalize('NFC').trim().replace(/\s+/g, ' ')).join('|');
+    if (numero.toUpperCase() === 'PROV01' && (!identidadProvisional.nombres || !identidadProvisional.apellido_paterno)) {
+      $(identidadProvisional.nombres ? 'apellido-paterno-provisional' : 'nombre-provisional').reportValidity(); return;
+    }
 
     $('btn-id').disabled = true;
     $('btn-id').setAttribute('aria-busy', 'true');
@@ -2521,11 +2559,15 @@
       const r = await fetch(API_BASE + '/pedido/identificar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ numero_empleado: numero, modo_prueba: MODO_PRUEBA })
+        body: JSON.stringify({ numero_empleado: numero, modo_prueba: MODO_PRUEBA,
+          ...identidadProvisional, token_provisional: recuperarProvisional(nombreProvisional) })
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'No se pudo verificar tu número.');
       empleado = d;
+      if (d.token_provisional) {
+        try { sessionStorage.setItem('golunch-provisional:' + nombreProvisional.toLocaleLowerCase('es'), d.token_provisional); } catch {}
+      }
     } catch (e) {
       mostrarAviso(e.message, 'err');
       $('btn-id').disabled = false;
@@ -2538,6 +2580,7 @@
     $('btn-id').setAttribute('aria-busy', 'false');
     $('btn-id-label').textContent = 'Continuar';
 
+    $('ajustar-sub').textContent = empleado.token_provisional ? 'Elige dónde y en qué turno recibirás tu comida.' : MODO_PRUEBA ? 'Elige una zona y un turno para recorrer la simulación.' : 'Solo si hoy cubres otro turno o zona. Tu registro en RRHH no cambia.';
     const emp = empleado.empleado;
     const previo = empleado.pedido_actual;
 
@@ -2696,6 +2739,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           numero_empleado: empleado.empleado.numero_empleado,
+          token_provisional: empleado.token_provisional,
           opcion_id: sel.opcion_id,
           zona: sel.zona,
           turno: sel.turno,
@@ -2751,7 +2795,9 @@
       $('r-platillo').textContent = d.resumen.platillo;
       $('r-turno').textContent    = d.resumen.turno;
       $('r-zona').textContent     = d.resumen.zona;
-      $('r-emp').textContent      = '#' + d.empleado.numero_empleado;
+      $('r-identidad-label').textContent = empleado.token_provisional ? 'Nombre completo' : 'Número de empleado';
+      $('r-emp').textContent = empleado.token_provisional
+        ? d.empleado.nombre + ' · Autorizado por el supervisor 10129' : '#' + d.empleado.numero_empleado;
       $('r-nota').innerHTML = esPrueba
         ? 'Prueba otra combinación de <b>zona, turno o platillo</b> usando el botón de abajo.'
         : 'Puedes cambiarlo hasta las <b>' + d.resumen.corte +
@@ -2827,6 +2873,8 @@
     PENDIENTE_RATING = null;
     sel = { opcion_id: null, zona: null, turno: null };
     $('num').value = MODO_PRUEBA ? NUMERO_CLIENTE_PRUEBA : '';
+    for (const id of ['nombre-provisional','apellido-paterno-provisional','apellido-materno-provisional']) $(id).value = '';
+    actualizarProvisional();
     $('platillos').innerHTML = '';
     $('asig-turno').textContent = '—';
     $('asig-hora').textContent = '—';
