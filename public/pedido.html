@@ -1922,7 +1922,8 @@
   /* Capa de temporada de la portada del empleado. */
   .login-season-greeting,
   .login-season-ornament,
-  .login-snow { display: none; }
+  .login-snow,
+  .login-snow-toggle { display: none; }
 
   body.login-active.login-season {
     background: radial-gradient(ellipse at top, #244e3c 0%, #112f26 66%);
@@ -2000,6 +2001,26 @@
     background: radial-gradient(circle at 34% 29%, #73937e, #23503b 75%);
   }
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .login-season .login-snow-toggle {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      margin-top: 3px;
+      padding: 4px 10px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--login-texto);
+      font: inherit;
+      font-size: .75rem;
+      text-decoration: underline;
+      text-underline-offset: .18em;
+      cursor: pointer;
+    }
+    .login-season .login-snow-toggle:focus-visible {
+      outline: 2px solid var(--login-cobalto);
+      outline-offset: 2px;
+    }
     .login-season .login-snow {
       display: block;
       position: absolute;
@@ -2019,8 +2040,9 @@
       opacity: 0;
       border-radius: 50%;
       background: radial-gradient(circle at 33% 29%, #fff 10%, #d9f3fc 38%, #81afcb 68%, #48718e 100%);
-      animation: login-snowfall var(--flake-duration, 3.8s) linear var(--flake-delay, 0s);
+      animation: login-snowfall var(--flake-duration, 6.4s) linear var(--flake-delay, 0s) infinite;
     }
+    .login-snow.is-paused span { animation-play-state: paused; }
     .login-snow .login-snow-crystal {
       --crystal: polygon(
           46% 40%, 46% 30%, 33% 19%, 37% 13%, 46% 21%, 46% 3%, 54% 3%, 54% 21%, 63% 13%, 67% 19%, 54% 30%, 54% 40%,
@@ -2047,19 +2069,19 @@
       background: linear-gradient(135deg, #edfaff 9%, #b4e2f7 48%, #6fa9df);
     }
 
-    .login-snow span:nth-child(1) { --flake-x: 11%; --flake-y: 32%; --flake-size: clamp(29px, 9vw, 44px); --flake-drift: -15px; }
-    .login-snow span:nth-child(2) { --flake-x: 89%; --flake-y: 21%; --flake-size: clamp(27px, 8.4vw, 41px); --flake-delay: .06s; --flake-duration: 4.4s; --flake-tilt: 26deg; --flake-aspect: .72; }
-    .login-snow span:nth-child(3) { --flake-x: 94%; --flake-y: 70%; --flake-size: 23px; --flake-delay: .12s; --flake-drift: -7px; }
-    .login-snow span:nth-child(4) { --flake-x: 13%; --flake-y: 8%; --flake-size: 7px; --flake-delay: .18s; }
-    .login-snow span:nth-child(5) { --flake-x: 7%; --flake-y: 19%; --flake-size: 4px; --flake-delay: .24s; }
-    .login-snow span:nth-child(6) { --flake-x: 20%; --flake-y: 35%; --flake-size: 5px; --flake-delay: .30s; --flake-drift: -18px; }
-    .login-snow span:nth-child(7) { --flake-x: 6%; --flake-y: 46%; --flake-size: 7px; --flake-delay: .36s; }
-    .login-snow span:nth-child(8) { --flake-x: 12%; --flake-y: 62%; --flake-size: 5px; --flake-delay: .42s; --flake-drift: -9px; }
-    .login-snow span:nth-child(9) { --flake-x: 82%; --flake-y: 6%; --flake-size: 6px; --flake-delay: .48s; }
-    .login-snow span:nth-child(10) { --flake-x: 96%; --flake-y: 17%; --flake-size: 5px; --flake-delay: .54s; --flake-drift: -10px; }
-    .login-snow span:nth-child(11) { --flake-x: 93%; --flake-y: 38%; --flake-size: 7px; --flake-delay: .60s; --flake-drift: -8px; }
-    .login-snow span:nth-child(12) { --flake-x: 83%; --flake-y: 46%; --flake-size: 4px; --flake-delay: .66s; }
-    .login-snow span:nth-child(13) { --flake-x: 84%; --flake-y: 65%; --flake-size: 6px; --flake-delay: .72s; }
+    .login-snow span:nth-child(1) { --flake-delay: -1.3s; --flake-x: 11%; --flake-y: 32%; --flake-size: clamp(29px, 9vw, 44px); --flake-drift: -15px; }
+    .login-snow span:nth-child(2) { --flake-delay: -3.4s; --flake-x: 89%; --flake-y: 21%; --flake-size: clamp(27px, 8.4vw, 41px); --flake-duration: 7.2s; --flake-tilt: 26deg; --flake-aspect: .72; }
+    .login-snow span:nth-child(3) { --flake-delay: -4.7s; --flake-x: 94%; --flake-y: 70%; --flake-size: 23px; --flake-drift: -7px; }
+    .login-snow span:nth-child(4) { --flake-delay: -1.8s; --flake-x: 13%; --flake-y: 8%; --flake-size: 7px; }
+    .login-snow span:nth-child(5) { --flake-delay: -4.3s; --flake-x: 7%; --flake-y: 19%; --flake-size: 4px; }
+    .login-snow span:nth-child(6) { --flake-delay: -.8s; --flake-x: 20%; --flake-y: 35%; --flake-size: 5px; --flake-drift: -18px; }
+    .login-snow span:nth-child(7) { --flake-delay: -2.8s; --flake-x: 6%; --flake-y: 46%; --flake-size: 7px; }
+    .login-snow span:nth-child(8) { --flake-delay: -5.5s; --flake-x: 12%; --flake-y: 62%; --flake-size: 5px; --flake-drift: -9px; }
+    .login-snow span:nth-child(9) { --flake-delay: -2.1s; --flake-x: 82%; --flake-y: 6%; --flake-size: 6px; }
+    .login-snow span:nth-child(10) { --flake-delay: -5.1s; --flake-x: 96%; --flake-y: 17%; --flake-size: 5px; --flake-drift: -10px; }
+    .login-snow span:nth-child(11) { --flake-delay: -3.1s; --flake-x: 93%; --flake-y: 38%; --flake-size: 7px; --flake-drift: -8px; }
+    .login-snow span:nth-child(12) { --flake-delay: -1s; --flake-x: 83%; --flake-y: 46%; --flake-size: 4px; }
+    .login-snow span:nth-child(13) { --flake-delay: -4.9s; --flake-x: 84%; --flake-y: 65%; --flake-size: 6px; }
     @keyframes login-snowfall {
       from { opacity: 0; transform: translate(0, -12px) rotate(var(--flake-tilt, -14deg)) scaleY(var(--flake-aspect, 1)); }
       22% { opacity: .8; }
@@ -2153,7 +2175,7 @@
     <section class="vista activa login-view" id="v-id">
       <span class="login-season-ornament" aria-hidden="true"></span>
       <span class="login-season-ornament login-season-ornament--end" aria-hidden="true"></span>
-      <div class="login-snow" aria-hidden="true">
+      <div class="login-snow" id="login-snow" aria-hidden="true">
         <span class="login-snow-crystal"></span>
         <span class="login-snow-crystal"></span>
         <span class="login-snow-crystal"></span>
@@ -2179,6 +2201,7 @@
       <div class="login-heading">
         <h1><span class="login-title-line">La comida de</span><span class="login-title-line"><em>mañana</em>, a un clic.</span></h1>
         <p class="login-season-greeting">Felices fiestas</p>
+        <button class="login-snow-toggle" id="login-snow-toggle" type="button">Pausar nieve</button>
         <svg class="login-script" viewBox="0 0 340 96" role="img" aria-labelledby="login-script-title">
           <title id="login-script-title">Sin preocupaciones.</title>
           <defs><path id="login-script-curve" d="M18 70 Q170 42 322 69"/></defs>
@@ -2582,6 +2605,10 @@
 
   // ── Arranque ────────────────────────────────────────────────
   document.body.classList.toggle('login-season', GoLunchFechas.fechaComedor().startsWith('2026-12-'));
+  $('login-snow-toggle').addEventListener('click', event => {
+    const pausada = $('login-snow').classList.toggle('is-paused');
+    event.currentTarget.textContent = pausada ? 'Reanudar nieve' : 'Pausar nieve';
+  });
   cargarEstado();
 
   async function cargarEstado(opciones = {}) {
