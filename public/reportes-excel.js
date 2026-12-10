@@ -36,5 +36,23 @@
     filtros(fecha, fecha, resumen.filtros); return wb;
   }
 
-  raiz.GoLunchReportesExcel = { cocina };
+  function empleados(X, registros, generado) {
+    const { wb, hoja } = libro(X);
+    const activos = registros.filter(e => e.activo).length;
+    const ws = hoja('Empleados', [
+      ['CICSA Go Lunch · Hyundai Glovis'],
+      ['Lista de empleados'],
+      [`${registros.length} empleados · ${activos} activos · ${registros.length - activos} inactivos · Generado: ${generado}`],
+      [],
+      ['Número de empleado', 'Nombre completo', 'Teléfono', 'Zona habitual', 'Turno habitual', 'Estado'],
+      ...registros.map(e => [String(e.numero ?? ''), String(e.nombre ?? ''),
+        /^emp_[0-9a-f]+$/.test(String(e.telefono || '')) || !e.telefono ? 'Sin teléfono' : String(e.telefono),
+        String(e.zona ?? ''), String(e.turno ?? ''), e.activo ? 'Activo' : 'Inactivo'])
+    ], [22, 52, 22, 24, 28, 16]);
+    ws['!merges'] = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: 5 } }));
+    ws['!autofilter'] = { ref: `A5:F${5 + registros.length}` };
+    return wb;
+  }
+
+  raiz.GoLunchReportesExcel = { cocina, empleados };
 })(globalThis);

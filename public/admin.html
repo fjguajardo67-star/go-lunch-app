@@ -1058,7 +1058,7 @@
         <div class="card-header">
           <div class="card-icon">👥</div>
           <h3>Plantilla activa</h3>
-          <button class="accion mini sec" type="button" style="margin-left:auto" onclick="imprimirEmpleadosVisibles()">Imprimir lista</button>
+          <button class="accion mini sec" type="button" style="margin-left:auto" onclick="exportarEmpleadosVisibles()">Descargar Excel</button>
         </div>
         <div id="empBox"><div class="vacio">Cargando plantilla…</div></div>
       </div>
@@ -1638,7 +1638,7 @@
     document.querySelectorAll('button[onclick]').forEach(b => {
       const accion = b.getAttribute('onclick');
       const mutaMenu = /^(guardarMenu|guardarPeriodo|desbloquearFila|guardarMenuCobertura)\(/.test(accion);
-      const mutaEmpleado = b.closest('#p-empleados') && !b.closest('[data-supervisores]') && !/^(imprimirEmpleadosVisibles|cargarEmpleados|descargarFormato|descargarPlantilla)/.test(accion);
+      const mutaEmpleado = b.closest('#p-empleados') && !b.closest('[data-supervisores]') && !/^(exportarEmpleadosVisibles|cargarEmpleados|descargarFormato|descargarPlantilla)/.test(accion);
       if (mutaMenu || mutaEmpleado) {
         b.disabled = true;
         b.title = 'Solo el administrador puede realizar este cambio';
@@ -2602,17 +2602,21 @@
       dateStyle: 'medium', timeStyle: 'short' }).format(new Date());
   }
 
-  function imprimirEmpleadosVisibles() {
+  function exportarEmpleadosVisibles() {
     const filas = [...document.querySelectorAll('#empBox table tr')].filter(f => f.querySelector('td') && !f.hidden);
-    if (!filas.length) return aviso('empAviso', 'Espera a que cargue la plantilla. Debe haber empleados para imprimir.', false);
+    if (!filas.length) return aviso('empAviso', 'Espera a que cargue la plantilla. Debe haber empleados para exportar.', false);
     const empleados = filas.map(f => {
       const c = f.cells;
       return { nombre: c[0].textContent.trim(), numero: c[1].textContent.trim(),
+        telefono: telefonoVisible(f.dataset.telefono),
         zona: c[3].querySelector('select').selectedOptions[0].textContent.trim(),
         turno: c[4].querySelector('select').selectedOptions[0].textContent.trim(),
         activo: c[5].textContent.trim() === 'Activo' };
     });
-    try { ImpresionPanel.abrir(ImpresionPanel.lista(empleados, fechaImpresion())); }
+    try {
+      const wb = GoLunchReportesExcel.empleados(XLSX, empleados, fechaImpresion());
+      XLSX.writeFile(wb, 'CICSA_Glovis_Empleados.xlsx');
+    }
     catch (e) { aviso('empAviso', e.message, false); }
   }
 
@@ -2716,7 +2720,7 @@
       }
       h += `<table><tr><th>Nombre</th><th>No.</th><th>Teléfono</th><th>Zona habitual</th><th>Turno habitual</th><th>Estado</th><th></th><th></th></tr>`;
       for (const e of empleados) {
-        h += `<tr>
+        h += `<tr data-telefono="${escaparHtml(e.telefono)}">
           <td>${escaparHtml(e.nombre)}</td><td>${escaparHtml(e.numero_empleado)}</td>
           <td>${escaparHtml(telefonoVisible(e.telefono)) || 'Sin teléfono'}<button type="button" aria-label="${esClaveInterna(e.telefono) ? 'Agregar' : 'Editar'} teléfono de ${escaparHtml(e.nombre)}" onclick="editarTel('${telParaAtributo(e.telefono)}')" style="background:none;border:1px solid #003087;color:#003087;border-radius:4px;font-size:1rem;padding:8px;min-height:48px;cursor:pointer;margin-left:6px">${esClaveInterna(e.telefono) ? 'Agregar' : 'Editar'}</button></td>
           <td>${selectAsignacion(e.telefono, 'zona_default', e.zona_default, ZONA_TXT)}</td>
