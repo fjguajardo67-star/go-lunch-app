@@ -39,3 +39,22 @@ test('cocina identifica la procedencia administrativa sin sustituir escaneos ni 
  assert.equal(ws.J4.v,'Pendiente');assert.equal(ws.K4.v,'');assert.equal(ws.J5,undefined); // Sin cargo no se prepara ni etiqueta.
  assert.ok(ws['!cols'][9].wch>=ws.J2.v.length,'el estado completo cabe en su columna');
 });
+
+test('lista Excel conserva teléfonos y ceros iniciales; no exporta claves internas como contactos', () => {
+ const registros = [
+  {numero:'0318',nombre:'XAVI CICSA',telefono:'526141420318',zona:'ASLA',turno:'Turno A',activo:true},
+  {numero:'0002',nombre:'=HYPERLINK("https://example.com")',telefono:'emp_30303032',zona:'Sin asignar',turno:'Sin asignar',activo:false},
+  {numero:'0003',nombre:'Sin contacto',telefono:null,zona:'REFIS',turno:'Turno B',activo:true}
+ ];
+ const wb=GoLunchReportesExcel.empleados(X,registros,'9 dic 2026, 19:06');
+ assert.deepEqual(wb.SheetNames,['Empleados']);
+ const ws=wb.Sheets.Empleados;
+ assert.equal(ws.A6.v,'0318'); assert.equal(ws.A6.t,'s');
+ assert.equal(ws.C6.v,'526141420318'); assert.equal(ws.C6.t,'s');
+ assert.equal(ws.C7.v,'Sin teléfono'); assert.equal(ws.C8.v,'Sin teléfono');
+ assert.equal(ws.B7.t,'s'); assert.equal(ws.B7.f,undefined);
+ assert.equal(ws.F7.v,'Inactivo');
+ assert.match(ws.A3.v,/3 empleados · 2 activos · 1 inactivos/);
+ assert.deepEqual(ws['!autofilter'],{ref:'A5:F8'});
+ assert.equal(ws['!merges'].length,3);
+});
