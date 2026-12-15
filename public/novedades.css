@@ -24,3 +24,9 @@
 #novedad-detalle form { text-align:right; position:sticky; top:0; z-index:1; }
 #novedad-detalle img { max-height:65vh; object-fit:contain; }
 #v-id.con-novedades .login-snow-toggle { min-height:28px; margin-top:0; }
+
+.noticia-facebook img { display:block; width:100%; height:auto; }
+#novedades .noticia-facebook h2 { font:800 clamp(1.25rem,6vw,1.6rem)/1.2 Poppins,system-ui,sans-serif; letter-spacing:-.035em; margin:8px 0; color:#0d2447; }
+#novedades .noticia-facebook p { font-size:.96rem; color:#42546c; margin:0 auto 18px; max-width:34ch; text-wrap:balance; }
+.noticia-facebook a { display:inline-flex; align-items:center; justify-content:center; background:#095ad4; color:white; border-radius:24px; padding:10px 24px; min-height:48px; font-weight:700; text-decoration:none; }
+.noticia-facebook a:focus-visible { outline:3px solid #081e44; outline-offset:3px; }
