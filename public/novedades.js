@@ -35,9 +35,10 @@
       }
     }
     // Solo la dirección corporativa, escrita en una línea al final de una noticia.
-    const facebook = 'https://www.facebook.com/share/1Ff9LxkSij/?mibextid=wwXIfr';
+    const facebook = 'https://www.facebook.com/people/CICSA-Comedores-Industriales-de-Cuauhtemoc/61595850953830/';
+    const enlaceAnterior = 'https://www.facebook.com/share/1Ff9LxkSij/?mibextid=wwXIfr';
     const lineas = p.descripcion.trim().split(/\r?\n/);
-    if (p.tipo === 'Noticia' && lineas.at(-1) === facebook) {
+    if (p.tipo === 'Noticia' && [facebook, enlaceAnterior].includes(lineas.at(-1))) {
       articulo.className = 'noticia-facebook';
       if (p.tiene_imagen) {
         const logos = new Image();
