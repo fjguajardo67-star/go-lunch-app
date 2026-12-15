@@ -1,4 +1,4 @@
-#v-id.con-novedades { padding-top:max(16px,env(safe-area-inset-top)); padding-bottom:24px; background:white; }
+#v-id.con-novedades { padding-top:max(16px,env(safe-area-inset-top)); padding-bottom:max(12px,env(safe-area-inset-bottom)); background:white; }
 .con-novedades .login-brand { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:12px; margin:0 auto 16px; }
 .con-novedades .login-golunch { width:min(36vw,138px); height:auto; }
 .con-novedades .login-service { width:min(27vw,106px); }
@@ -11,8 +11,8 @@
 #v-id.con-novedades::before, #v-id.con-novedades::after { display:none; }
 #v-id.con-novedades .login-form { margin-top:8px; }
 .con-novedades .login-season-ornament { transform:scale(.65); transform-origin:top; }
-#v-id.con-novedades .login-credit { position:static; align-items:center; padding:0; margin:32px auto 0; background:transparent; }
-#novedades { max-width:390px; margin:14px auto 0; border-top:1px solid #dce4e2; padding-top:10px; color:#102649; overflow-wrap:anywhere; }
+.novedad-marca { display:block; margin:6px -10px 0 auto; opacity:.23; mix-blend-mode:multiply; }
+#novedades { width:100%; max-width:390px; margin:14px auto 0; border-top:1px solid #dce4e2; padding-top:10px; color:#102649; overflow-wrap:anywhere; }
 #novedades p, #novedad-detalle p { white-space:pre-line; line-height:1.55; }
 #novedades small { color:#10694e; font-weight:700; }
 .novedad-foto { display:block; width:100%; background:white; padding:0; border:none; cursor:zoom-in; }
