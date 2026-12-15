@@ -34,7 +34,29 @@
         articulo.append(el);
       }
     }
-    if (p.tiene_imagen) {
+    // Solo la dirección corporativa, escrita en una línea al final de una noticia.
+    const facebook = 'https://www.facebook.com/share/1Ff9LxkSij/?mibextid=wwXIfr';
+    const lineas = p.descripcion.trim().split(/\r?\n/);
+    if (p.tipo === 'Noticia' && lineas.at(-1) === facebook) {
+      articulo.className = 'noticia-facebook';
+      if (p.tiene_imagen) {
+        const logos = new Image();
+        logos.alt = 'Grupo CICSA y Alefer';
+        logos.onerror = () => logos.remove();
+        logos.src = '/pedido/publicaciones/' + p.id + '/foto';
+        articulo.append(logos);
+      }
+      const titulo = document.createElement('h2');
+      titulo.textContent = p.titulo;
+      const mensaje = document.createElement('p');
+      mensaje.textContent = lineas.slice(0,-1).join('\n').trim();
+      const enlace = document.createElement('a');
+      enlace.href = facebook;
+      enlace.target = '_blank';
+      enlace.rel = 'noopener noreferrer';
+      enlace.textContent = 'Ver en Facebook ↗';
+      articulo.append(titulo, mensaje, enlace);
+    } else if (p.tiene_imagen) {
       const boton = document.createElement('button');
       boton.className = 'novedad-foto';
       const img = new Image();
