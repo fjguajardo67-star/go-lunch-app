@@ -2141,6 +2141,8 @@
     .rating-skip { transition-duration: .01ms; }
   }
 </style>
+<link rel="stylesheet" href="/novedades.css">
+<script defer src="/novedades.js"></script>
 </head>
 <body class="login-active">
   <div class="login-snow" id="login-snow" aria-hidden="true">
@@ -2265,6 +2267,18 @@
         </a>
       </form>
 
+      <section id="novedades" aria-label="Novedades de Go Lunch" hidden>
+        <div id="novedad-nav" hidden>
+          <button id="novedad-ant">Anterior</button>
+          <span id="novedad-pos" aria-live="polite"></span>
+          <button id="novedad-sig">Siguiente</button>
+        </div>
+        <div id="novedad-actual"></div>
+      </section>
+      <dialog id="novedad-detalle" aria-labelledby="novedad-titulo">
+        <form method="dialog"><button>Cerrar</button></form>
+        <img alt=""><h2 id="novedad-titulo"></h2><p></p>
+      </dialog>
       <div class="login-credit">
         <span>Desarrollado por</span>
         <img src="/2j-logo.svg" alt="Double J Blacklabs" width="2172" height="724">

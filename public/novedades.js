@@ -1,0 +1,91 @@
+(() => {
+  const portada = document.getElementById('v-id');
+  const espacio = document.getElementById('novedades');
+  const vistas = new Set();
+  let actual = 0, lista = [], version = 0;
+  const observador = 'IntersectionObserver' in window && new IntersectionObserver(entradas => {
+    for (const e of entradas) {
+      if (e.intersectionRatio < .5 || document.hidden || !espacio.contains(e.target)) continue;
+      const id = e.target.dataset.id;
+      if (vistas.has(id) || location.search.includes('prueba')) continue;
+      vistas.add(id);
+      fetch('/pedido/publicaciones/' + id + '/vista',{method:'POST'}).catch(() => {});
+    }
+  }, {threshold:.5});
+
+  function mostrar() {
+    if (observador) observador.disconnect();
+    const p = lista[actual];
+    espacio.hidden = !p;
+    portada.classList.toggle('con-novedades', Boolean(p));
+    const contenido = document.getElementById('novedad-actual');
+    contenido.replaceChildren();
+    if (!p) return;
+    const nav = document.getElementById('novedad-nav');
+    nav.hidden = lista.length < 2;
+    document.getElementById('novedad-pos').textContent = (actual+1) + ' de ' + lista.length;
+    const articulo = document.createElement('article');
+    articulo.dataset.id = p.id;
+    function texto() {
+      for (const [tag,valor] of [['small',p.tipo],['h2',p.titulo],['p',p.descripcion]]) {
+        if (!valor) continue;
+        const el = document.createElement(tag);
+        el.textContent = valor;
+        articulo.append(el);
+      }
+    }
+    if (p.tiene_imagen) {
+      const boton = document.createElement('button');
+      boton.className = 'novedad-foto';
+      const img = new Image();
+      img.alt = p.tipo + ' · ' + p.titulo + '. ' + p.descripcion;
+      img.onerror = () => { boton.remove(); texto(); };
+      img.src = '/pedido/publicaciones/' + p.id + '/foto';
+      boton.append(img);
+      boton.onclick = () => {
+        const detalle = document.getElementById('novedad-detalle');
+        detalle.querySelector('img').src = img.src;
+        detalle.querySelector('h2').textContent = p.titulo;
+        detalle.querySelector('p').textContent = p.descripcion;
+        detalle.showModal();
+      };
+      articulo.append(boton);
+    } else texto();
+    contenido.append(articulo);
+    if (observador) observador.observe(articulo);
+  }
+  function avanzar(paso) {
+    if (lista.length < 2) return;
+    actual = (actual + paso + lista.length) % lista.length;
+    mostrar();
+  }
+  document.getElementById('novedad-ant').onclick = () => avanzar(-1);
+  document.getElementById('novedad-sig').onclick = () => avanzar(1);
+  let punto;
+  espacio.addEventListener('touchstart',e => { punto = e.touches[0]; },{passive:true});
+  espacio.addEventListener('touchend',e => {
+    if (!punto) return;
+    const dx = punto.clientX - e.changedTouches[0].clientX;
+    if (Math.abs(dx) > Math.max(50,Math.abs(punto.clientY-e.changedTouches[0].clientY))) avanzar(Math.sign(dx));
+    punto = null;
+  });
+  async function cargar() {
+    const turno = ++version;
+    try {
+      const r = await fetch('/pedido/publicaciones',{cache:'no-store'});
+      const datos = r.ok ? await r.json() : [];
+      if (turno !== version || !Array.isArray(datos)) return;
+      if (JSON.stringify(lista) === JSON.stringify(datos)) return;
+      lista = datos;
+    } catch {
+      if (turno !== version) return;
+      lista = [];
+    }
+    actual = 0;
+    document.getElementById('novedad-detalle').close();
+    mostrar();
+  }
+  cargar();
+  document.addEventListener('visibilitychange',() => { if (!document.hidden) cargar(); });
+  setInterval(() => { if (!document.hidden && portada.classList.contains('activa')) cargar(); }, 300000);
+})();

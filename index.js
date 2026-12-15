@@ -15,6 +15,9 @@ import {
   etiquetasCobertura, htmlEtiquetasCobertura
 } from './services/cocina-cobertura.js';
 
+import { publicaciones } from './routes/publicaciones.js';
+import { supabase } from './services/supabase.js';
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -26,6 +29,8 @@ app.use((req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(200);
   next();
 });
+
+app.use(publicaciones(supabase));
 
 // Capturar el body crudo — necesario para validar la firma de Meta (HMAC)
 app.use(express.json({
