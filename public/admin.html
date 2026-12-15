@@ -717,6 +717,19 @@
 <link rel="stylesheet" href="/menu-cobertura-semanal.css?v=78">
 <link rel="stylesheet" href="/dashboard-panel.css?v=78">
 <link rel="stylesheet" href="/entregas-admin.css">
+<script src="/publicaciones-panel.js" defer></script>
+<style>
+#publicaciones[hidden], #publicaciones [hidden]{display:none}
+#publicaciones summary{font-weight:700;cursor:pointer;padding:10px 0}
+#pub-lista>div{border-top:1px solid #d1deeb;padding:14px 0;overflow-wrap:anywhere}
+#pub-lista p,#pub-estado{margin:8px 0;font-size:.92rem}
+#pub-editor{max-width:640px}
+#pub-editor label{display:block;margin:12px 0;font-size:.95rem}
+#pub-editor input:not([type=checkbox]),#pub-editor textarea,#pub-editor select{display:block;width:100%;padding:10px;border:1px solid #a8b6cb;border-radius:8px;background:white;color:#11284b;font:inherit}
+#pub-editor input[type=checkbox]{width:18px;height:18px;vertical-align:middle}
+#pub-preview{display:block;width:min(100%,340px);margin:15px auto}
+#publicaciones button{min-height:42px;margin:5px 4px 5px 0}
+</style>
 </head>
 <body>
 
@@ -882,6 +895,28 @@
 
     <!-- DASHBOARD -->
     <section id="p-dashboard" class="panel">
+      <details class="card" id="publicaciones" hidden>
+        <summary>Publicaciones de la portada</summary>
+        <p>Promociones, noticias y nuevos platillos. Las destacadas aparecen primero.</p>
+        <button id="pub-nueva" class="accion">Nueva publicación</button>
+        <div id="pub-lista"></div>
+        <form id="pub-editor" hidden>
+          <label>Tipo<select name="tipo"><option>Promoción</option><option>Noticia</option><option>Nuevo platillo</option></select></label>
+          <label>Título<input name="titulo" required maxlength="90"></label>
+          <label>Descripción<textarea name="descripcion" rows="3" maxlength="400"></textarea></label>
+          <label>Imagen opcional · JPG, PNG o WebP hasta 12 MB<input name="archivo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <p>La imagen se muestra completa. Al tocarla se leen el título y la descripción.</p>
+          <img id="pub-preview" alt="Vista previa de la imagen" hidden>
+          <button type="button" name="quitar" class="accion">Quitar imagen</button>
+          <label>Desde<input type="date" name="inicio" required></label>
+          <label>Hasta (día incluido, opcional)<input type="date" name="fin"></label>
+          <label><input type="checkbox" name="destacada"> Destacar en portada</label>
+          <label><input type="checkbox" name="activa"> Publicar durante las fechas indicadas</label>
+          <button class="accion" name="guardar">Guardar publicación</button>
+          <button class="accion" name="cancelar" type="button">Cancelar</button>
+        </form>
+        <p id="pub-estado" role="status"></p>
+      </details>
       <div class="card">
         <div class="card-header">
           <div class="card-icon">📊</div>
@@ -1530,6 +1565,15 @@
     api('/api/sesion').then(sesion => {
       PANEL_ROL = sesion.rol;
       aplicarPermisosPanel();
+      if (PANEL_ROL === 'admin' && typeof iniciarPublicaciones === 'function') {
+        iniciarPublicaciones(api, fechaComedor, async id => {
+          const respuesta = await fetch(API_BASE + '/api/publicaciones/' + id + '/foto', {
+            headers: {'x-admin-key': ADMIN_KEY, 'x-panel-user': PANEL_USUARIO}
+          });
+          if (!respuesta.ok) throw Error();
+          return respuesta.blob();
+        });
+      }
       document.getElementById('gate').style.display = 'none';
       document.getElementById('app').style.display = 'block';
       const hoy = fechaComedor();

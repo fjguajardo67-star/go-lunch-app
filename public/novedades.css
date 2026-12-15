@@ -1,0 +1,26 @@
+#v-id.con-novedades { padding-top:max(16px,env(safe-area-inset-top)); padding-bottom:max(12px,env(safe-area-inset-bottom)); background:white; }
+.con-novedades .login-brand { display:flex; flex-direction:row; align-items:center; justify-content:center; gap:12px; margin:0 auto 16px; }
+.con-novedades .login-golunch { width:min(36vw,138px); height:auto; }
+.con-novedades .login-service { width:min(27vw,106px); }
+.con-novedades .login-service img { width:100%; height:auto; }
+.con-novedades .login-service-label { font-size:.57rem; }
+.con-novedades .login-heading h1 { font-size:clamp(1.6rem,8vw,2rem); }
+.con-novedades .login-title-line { white-space:normal; }
+#v-id.con-novedades .login-season-greeting, .con-novedades .login-script,
+.con-novedades .login-explainer, .con-novedades .login-dots,
+#v-id.con-novedades::before, #v-id.con-novedades::after { display:none; }
+#v-id.con-novedades .login-form { margin-top:8px; }
+.con-novedades .login-season-ornament { transform:scale(.65); transform-origin:top; }
+.novedad-marca { display:block; margin:6px -10px 0 auto; opacity:.23; mix-blend-mode:multiply; }
+#novedades { width:100%; max-width:390px; margin:14px auto 0; border-top:1px solid #dce4e2; padding-top:10px; color:#102649; overflow-wrap:anywhere; }
+#novedades p, #novedad-detalle p { white-space:pre-line; line-height:1.55; }
+#novedades small { color:#10694e; font-weight:700; }
+.novedad-foto { display:block; width:100%; background:white; padding:0; border:none; cursor:zoom-in; }
+.novedad-foto img, #novedad-detalle img { display:block; width:100%; height:auto; filter:contrast(1.045); }
+#novedad-nav:not([hidden]) { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+#novedad-nav button, #novedad-detalle button { cursor:pointer; border:1px solid #bac7d6; border-radius:12px; min-height:44px; padding:0 14px; background:white; color:#102649; font-weight:700; }
+#novedad-detalle { margin:auto; width:min(96vw,740px); max-height:95vh; border:none; border-radius:16px; padding:14px; color:#102649; overflow-wrap:anywhere; }
+#novedad-detalle::backdrop { background:#071426ad; }
+#novedad-detalle form { text-align:right; position:sticky; top:0; z-index:1; }
+#novedad-detalle img { max-height:65vh; object-fit:contain; }
+#v-id.con-novedades .login-snow-toggle { min-height:28px; margin-top:0; }
