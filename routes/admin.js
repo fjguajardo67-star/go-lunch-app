@@ -31,7 +31,7 @@ export const adminRouter = express.Router();
 adminRouter.use(autorizarPanel);
 adminRouter.get('/sesion', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({ usuario: req.rolPanel, rol: req.rolPanel });
+  res.json({ usuario: req.usuarioPanel || req.rolPanel, rol: req.rolPanel });
 });
 
 // Confirmación administrativa: atribución fija del servidor, sin hora física.

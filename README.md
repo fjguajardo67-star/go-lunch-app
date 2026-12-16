@@ -210,6 +210,13 @@ comprobar que `/health` responda desde el dominio, no dar el deploy por hecho.
 El SQL nuevo va a `schema.sql` y lo pega el dueño en Supabase. Y como el proyecto
 es compartido, jamás tocar las tablas de Grill Express.
 
+## Edición de menús
+
+El usuario interno `diana` requiere una contraseña exclusiva en DIANA_MENU_KEY.
+Permite publicar y editar los dos menús y consultar Dashboard y reportes.
+Elimina esa variable y redespliega para revocar el acceso. El perfil y la
+clave de reparto se administran por separado.
+
 ## Acceso del gerente
 
 Configurar `GERENTE_KEY` en Railway con una contraseña propia, distinta de
