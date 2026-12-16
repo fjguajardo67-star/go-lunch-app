@@ -14,10 +14,32 @@ export function rolPanel(clave) {
   return null;
 }
 
+// Esta clave queda fuera de rolPanel, que también habilita operaciones de reparto.
+function accesoMenus(metodo, ruta) {
+  if (metodo === 'POST') {
+    return /^\/(?:menu|cobertura\/menu(?:\/\d{4}-\d{2}-\d{2})?)$/.test(ruta);
+  }
+  if (metodo !== 'GET') return false;
+  return ['/sesion', '/menus-proximos', '/cobertura/menu', '/reportes',
+    '/reportes/operacion.xlsx', '/reportes/facturacion.xlsx', '/reporte-periodo'].includes(ruta)
+    || /^\/(?:menu|cobertura\/menu|dashboard|reporte-entregas|resumen-cocina|comidas)\/\d{4}-\d{2}-\d{2}$/.test(ruta);
+}
+
 export function autorizarPanel(req, res, next) {
   const rol = rolPanel(req.headers['x-admin-key']);
-  if (!rol) return res.status(401).json({ error: 'No autorizado' });
   const usuario = String(req.headers['x-panel-user'] || '').trim().toLowerCase();
+  if (usuario === 'diana') {
+    if (rol || !coincide(req.headers['x-admin-key'], process.env.DIANA_MENU_KEY)) {
+      return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+    }
+    if (!accesoMenus(req.method, req.path)) {
+      return res.status(403).json({ error: 'Acceso limitado a menús, Dashboard y reportes.' });
+    }
+    req.rolPanel = 'menus';
+    req.usuarioPanel = usuario;
+    return next();
+  }
+  if (!rol) return res.status(401).json({ error: 'No autorizado' });
   if ((rol === 'gerente' && (usuario || req.path === '/sesion') && usuario !== 'gerente') ||
       (rol === 'monitoreo' && usuario !== 'monitoreo') ||
       (rol === 'admin' && ['gerente', 'monitoreo'].includes(usuario)) ||
