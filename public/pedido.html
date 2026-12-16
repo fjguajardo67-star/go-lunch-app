@@ -2207,6 +2207,34 @@
         <p>Elige tu platillo, horario y punto de entrega.<br>Nosotros nos encargamos del resto.</p>
       </div>
 
+      <section class="login-facebook" id="login-facebook" hidden>
+        <h2>Síguenos en Facebook</h2>
+        <p>Platillos y novedades de Grupo CICSA y Alefer.</p>
+        <div class="login-facebook-actions">
+          <a href="https://www.facebook.com/people/CICSA-Comedores-Industriales-de-Cuauhtemoc/61595850953830/"
+             target="_blank" rel="noopener noreferrer">Ver en Facebook</a>
+          <button type="button">No, gracias</button>
+        </div>
+      </section>
+      <script>
+        (() => {
+          const invitacion = document.getElementById('login-facebook');
+          const clave = 'golunch-invitacion-facebook-vista';
+          try {
+            if (localStorage.getItem(clave)) return;
+            localStorage.setItem(clave, '1');
+          } catch {
+            // Sin almacenamiento persistente la invitación inferior sigue disponible.
+            return;
+          }
+          invitacion.hidden = false;
+          invitacion.querySelector('button').addEventListener('click', (evento) => {
+            invitacion.hidden = true;
+            if (evento.detail === 0) document.getElementById('num').focus();
+          });
+        })();
+      </script>
+
       <form class="login-form" onsubmit="event.preventDefault(); identificar()">
         <label class="login-label" id="login-label" for="num">Número de empleado</label>
         <div class="login-input-wrap">
