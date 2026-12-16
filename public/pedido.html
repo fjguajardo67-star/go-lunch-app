@@ -2120,6 +2120,10 @@
   }
 </style>
 <link rel="stylesheet" href="/novedades.css">
+<style>
+  #campana-facebook:not([hidden]) ~ #cargando,
+  #campana-facebook:not([hidden]) ~ #contenido { display:none !important; }
+</style>
 <script defer src="/novedades.js"></script>
 </head>
 <body class="login-active">
@@ -2147,6 +2151,23 @@
 </header>
 
 <main>
+  <section class="login-view campana-facebook" id="campana-facebook" hidden
+           data-inicio="2026-12-16T20:48:00Z">
+    <div class="login-brand">
+      <img class="login-golunch" src="/go-lunch.svg" alt="CICSA Go Lunch" width="1254" height="627">
+      <img class="campana-glovis" src="/glovis.svg" alt="Hyundai Glovis" width="560" height="143">
+    </div>
+    <div class="campana-facebook-mensaje">
+      <h1>Síguenos en Facebook</h1>
+      <p>Descubre los platillos y novedades del comedor.</p>
+      <div class="campana-facebook-acciones">
+        <a href="https://www.facebook.com/people/CICSA-Comedores-Industriales-de-Cuauhtemoc/61595850953830/"
+           target="_blank" rel="noopener noreferrer">Seguir en Facebook</a>
+        <button type="button" id="campana-continuar">Continuar a Go Lunch</button>
+        <button type="button" id="campana-recordar">Recordarme después</button>
+      </div>
+    </div>
+  </section>
   <div class="cargando" id="cargando" role="status" aria-live="polite">
     <span id="cargando-text">Cargando el menú…</span>
     <button class="btn sec" id="btn-reintentar" type="button" onclick="cargarEstado()" hidden>Reintentar</button>
@@ -2206,34 +2227,6 @@
         </div>
         <p>Elige tu platillo, horario y punto de entrega.<br>Nosotros nos encargamos del resto.</p>
       </div>
-
-      <section class="login-facebook" id="login-facebook" hidden>
-        <h2>Síguenos en Facebook</h2>
-        <p>Platillos y novedades de Grupo CICSA y Alefer.</p>
-        <div class="login-facebook-actions">
-          <a href="https://www.facebook.com/people/CICSA-Comedores-Industriales-de-Cuauhtemoc/61595850953830/"
-             target="_blank" rel="noopener noreferrer">Ver en Facebook</a>
-          <button type="button">No, gracias</button>
-        </div>
-      </section>
-      <script>
-        (() => {
-          const invitacion = document.getElementById('login-facebook');
-          const clave = 'golunch-invitacion-facebook-vista';
-          try {
-            if (localStorage.getItem(clave)) return;
-            localStorage.setItem(clave, '1');
-          } catch {
-            // Sin almacenamiento persistente la invitación inferior sigue disponible.
-            return;
-          }
-          invitacion.hidden = false;
-          invitacion.querySelector('button').addEventListener('click', (evento) => {
-            invitacion.hidden = true;
-            if (evento.detail === 0) document.getElementById('num').focus();
-          });
-        })();
-      </script>
 
       <form class="login-form" onsubmit="event.preventDefault(); identificar()">
         <label class="login-label" id="login-label" for="num">Número de empleado</label>
@@ -2595,6 +2588,54 @@
 <script src="/operacion.js"></script>
 <script src="/incidencias-tipos.js"></script>
 <script src="/fechas-comedor.js"></script>
+<script id="campana-facebook-script">
+  (() => {
+    const pantalla = document.getElementById('campana-facebook');
+    const inicio = Date.parse(pantalla.dataset.inicio);
+    const fin = inicio + 7 * 24 * 60 * 60 * 1000;
+    const ahora = Date.now();
+    if (!(ahora >= inicio && ahora < fin)
+        || new URLSearchParams(location.search).get('prueba') === 'cliente') return;
+
+    const { fechaComedor, sumarDias } = GoLunchFechas;
+    const clave = 'golunch-campana-facebook:' + pantalla.dataset.inicio;
+    try {
+      const eleccion = localStorage.getItem(clave);
+      if (eleccion === 'continuar' || (eleccion && eleccion > fechaComedor(ahora))) return;
+    } catch {
+      // Con almacenamiento bloqueado, el pedido abre directamente.
+      return;
+    }
+
+    function abrirAcceso() {
+      pantalla.hidden = true;
+      const titulo = document.querySelector('.vista.activa h1');
+      if (titulo && titulo.getClientRects().length) {
+        titulo.tabIndex = -1;
+        titulo.focus();
+      }
+    }
+
+    function guardarYContinuar(eleccion) {
+      try {
+        localStorage.setItem(clave, eleccion);
+      } catch {
+        // Un fallo al guardar nunca impide entrar a Go Lunch.
+      }
+      abrirAcceso();
+    }
+
+    pantalla.querySelector('a').addEventListener('click', () => guardarYContinuar('continuar'));
+    document.getElementById('campana-continuar').addEventListener('click', () => guardarYContinuar('continuar'));
+    document.getElementById('campana-recordar').addEventListener('click', () => {
+      guardarYContinuar(sumarDias(fechaComedor(), 1));
+    });
+    pantalla.hidden = false;
+    setTimeout(() => {
+      if (!pantalla.hidden) abrirAcceso();
+    }, fin - ahora);
+  })();
+</script>
 <script>
   // Servida desde GitHub Pages apunta a Railway; servida por el propio
   // backend (o en local) usa su mismo origen.
@@ -3070,7 +3111,8 @@
   function enfocarNumeroSiConviene() {
     // En móvil, enfocar al cargar abre el teclado y tapa la portada completa.
     // En escritorio sí conserva la comodidad de empezar a escribir de inmediato.
-    if (window.innerWidth >= 720 && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    if ($('campana-facebook').hidden && window.innerWidth >= 720 &&
+        window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       $('num').focus();
     }
   }
