@@ -2625,7 +2625,13 @@
       abrirAcceso();
     }
 
-    pantalla.querySelector('a').addEventListener('click', () => guardarYContinuar('continuar'));
+    pantalla.querySelector('a').addEventListener('click', () => {
+      guardarYContinuar('continuar');
+      const ruta = '/pedido/publicaciones/facebook/clic';
+      if (!navigator.sendBeacon?.(ruta)) {
+        fetch(ruta, {method:'POST', keepalive:true}).catch(() => {});
+      }
+    }, {once:true});
     document.getElementById('campana-continuar').addEventListener('click', () => guardarYContinuar('continuar'));
     document.getElementById('campana-recordar').addEventListener('click', () => {
       guardarYContinuar(sumarDias(fechaComedor(), 1));
