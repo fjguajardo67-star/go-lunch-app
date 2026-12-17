@@ -7,20 +7,20 @@ import { ventanaLoteCobertura } from '../services/ventana-cobertura.js';
 import { emitirTokenSupervisor } from '../services/sesion.js';
 
 test('los lotes conservan horario propio y cierran cambios exactamente dos horas antes, sin reabrir entregas', () => {
-  const s = {fecha_servicio:'2026-11-09',turno:'turno_a',zona:'zona_refris',origen:'supervisor',estado:'confirmada',entrega_programada_en:'2026-11-09T17:30:00-06:00',items:[]};
+  const s = {fecha_servicio:'2026-11-09',turno:'turno_b',zona:'zona_refris',origen:'supervisor',estado:'confirmada',entrega_programada_en:'2026-11-09T15:30:00-06:00',items:[]};
   const reloj = iso => DateTime.fromISO('2026-11-09T' + iso + '-06:00');
-  assert.equal(ventanaLoteCobertura(s,reloj('15:30:00')).editable,true);
-  assert.equal(ventanaLoteCobertura(s,reloj('15:30:00.001')).editable,false);
+  assert.equal(ventanaLoteCobertura(s,reloj('13:30:00')).editable,true);
+  assert.equal(ventanaLoteCobertura(s,reloj('13:30:00.001')).editable,false);
   assert.equal(ventanaLoteCobertura({...s,items:[{entregado_en:'2026-11-09T12:00:00-06:00'}]},reloj('12:00:00')).editable,false);
   for (const estado of ['cancelada','entregada']) assert.equal(ventanaLoteCobertura({...s,estado},reloj('12:00:00')).editable,false);
   const legado = ventanaLoteCobertura({...s,entrega_programada_en:null,turno:'turno_b',zona:'zona_vdc'},reloj('15:00:00'));
   assert.equal(legado.entrega_programada_en,'2026-11-09T18:00:00.000-06:00');
-  assert.equal(legado.limite_cambios_en,'2026-11-09T16:00:00.000-06:00');
+  assert.equal(legado.limite_cambios_en,'2026-11-09T14:00:00.000-06:00');
   assert.equal(ventanaLoteCobertura({...s,origen:'extraordinaria'},reloj('12:00:00')).editable,false);
 });
 
 test('API de supervisor conserva varios folios propios y deriva la identidad de la sesión, con autorización y errores de anticipación', async () => {
-  const originalAhora=Settings.now;Settings.now=()=>Date.parse('2026-11-09T15:00:00-06:00');
+  const originalAhora=Settings.now;Settings.now=()=>Date.parse('2026-11-09T13:00:00-06:00');
   process.env.SUPERVISOR_SESSION_SECRET='secreto-local-solo-prueba';
   const empleado={telefono:'qa-super',numero_empleado:'00001',nombre:'Supervisor de prueba',activo:true};
   const supervisor={id:1,empleado_telefono:empleado.telefono,activo:true,vigente_desde:'2026-01-01',vigente_hasta:null,version_sesion:1,empleados:empleado};
@@ -53,7 +53,7 @@ test('API de supervisor conserva varios folios propios y deriva la identidad de 
   try{
     assert.equal((await fetch(url+'/lotes')).status,401);assert.equal(lecturas,0);
     let res=await fetch(url+'/lotes',{headers});assert.equal(res.status,200);
-    const estado=await res.json();assert.equal(estado.solicitudes.length,2);assert.equal(estado.abierto,true);assert.equal(estado.hora_minima,'17:00');
+    const estado=await res.json();assert.equal(estado.solicitudes.length,2);assert.equal(estado.abierto,true);assert.equal(estado.hora_minima,'15:00');
     assert.equal(estado.menu.version,entrada.menu_version);
     assert.deepEqual(estado.solicitudes[0].menu.opciones.map(o=>o.texto),['Anterior A','Anterior B','Anterior C']);
     assert.deepEqual(estado.solicitudes.map(s=>s.id),[10,11]);
@@ -63,9 +63,27 @@ test('API de supervisor conserva varios folios propios y deriva la identidad de 
       if(method==='PUT')assert.equal(rpc.datos.p_solicitud_id,11);
       if(method==='POST')assert.equal(rpc.datos.p_version,entrada.menu_version);
     }
+    for (const [turno,antes,corte] of [['turno_a','06:59:59','07:00:00'],['turno_b','13:59:59','14:00:00']]) {
+      Settings.now=()=>Date.parse('2026-11-09T'+antes+'-06:00');
+      assert.equal(validarEntradaLote({...entrada,turno}).turno,turno);
+      Settings.now=()=>Date.parse('2026-11-09T'+corte+'-06:00');
+      const estadoCorte=await (await fetch(url+'/lotes',{headers})).json();
+      assert.equal(estadoCorte.abierto,turno==='turno_a');
+      assert.equal(estadoCorte.solicitudes.find(s=>s.turno===turno).editable,false);
+      rpc=null;
+      for(const [ruta,method] of [['/lotes','POST'],['/lotes/10','PUT'],['/lotes/10','DELETE']]){
+        res=await fetch(url+ruta,{method,headers,body:JSON.stringify({...entrada,turno})});
+        assert.equal(res.status,409,method+' '+turno);
+        assert.equal(rpc,null);
+      }
+      res=await fetch(url+'/lotes/10',{method:'PUT',headers,body:JSON.stringify(entrada)});
+      assert.equal(res.status,409);
+      assert.equal(rpc,null);
+    }
+    Settings.now=()=>Date.parse('2026-11-09T13:00:00-06:00');
     rechazo=true;res=await fetch(url+'/lotes',{method:'POST',headers,body:JSON.stringify(entrada)});assert.equal(res.status,409);assert.match((await res.json()).error,/dos horas/);
     for(const cambio of [{fecha:'2026-11-10'},{hora_entrega:'5:30'},{turno:'otro'},{idempotencia:'sin-id'},{items:[...entrada.items,...entrada.items]}])assert.throws(()=>validarEntradaLote({...entrada,...cambio}));
     Settings.now=()=>Date.parse('2026-11-09T22:01:00-06:00');
-    res=await fetch(url+'/lotes',{headers});const tarde=await res.json();assert.equal(tarde.abierto,false);assert.equal(tarde.motivo,'sin_ventana_hoy');assert.equal(tarde.solicitudes.length,2);
+    res=await fetch(url+'/lotes',{headers});const tarde=await res.json();assert.equal(tarde.abierto,false);assert.equal(tarde.motivo,'fuera_de_horario');assert.equal(tarde.solicitudes.length,2);
   }finally{Settings.now=originalAhora;await new Promise(r=>server.close(r));await new Promise(r=>base.close(r));}
 });

@@ -961,6 +961,13 @@ export async function getSolicitudesCoberturaRango(ini, fin, turno) {
   return solicitudes.map(s => ({ ...s, items: porSolicitud.get(s.id) || [] }));
 }
 
+export async function turnoLoteSupervisor(supervisorId, id) {
+  const {data, error} = await supabase.from('solicitudes_cobertura')
+    .select('turno').eq('supervisor_id', supervisorId).eq('origen', 'supervisor').eq('id', id);
+  if (error) throw error;
+  return data?.[0]?.turno;
+}
+
 export async function listLotesSupervisor(supervisorId, fecha) {
   const solicitudes = await leerPaginas(() => supabase.from('solicitudes_cobertura')
     .select('*').eq('supervisor_id', supervisorId).eq('fecha_servicio', fecha).eq('origen', 'supervisor')

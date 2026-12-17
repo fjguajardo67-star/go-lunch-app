@@ -3,9 +3,13 @@ import { DateTime } from 'luxon';
 import * as db from './supabase.js';
 import { ZONA } from './menu.js';
 import { ahoraCobertura, validarSolicitudEntrada, validarTurnoCobertura, traducirErrorBD } from './cobertura.js';
-import { ANTICIPACION_COBERTURA_MIN, ventanaLoteCobertura } from './ventana-cobertura.js';
+import { corteSupervisor, ANTICIPACION_COBERTURA_MIN, ventanaLoteCobertura } from './ventana-cobertura.js';
 
 const error = (mensaje, status = 400) => Object.assign(new Error(mensaje), { status });
+const cierre = 'El horario de solicitud de coberturas ha finalizado. Para cualquier solicitud extraordinaria, comunícate con CICSA.';
+function exigirAbierto(turno, ahora = ahoraCobertura()) {
+  if (ahora >= corteSupervisor(turno, ahora)) throw error(cierre, 409);
+}
 export function idLote(valor) {
   if (!/^[1-9]\d*$/.test(String(valor)) || !Number.isSafeInteger(Number(valor))) throw error('Folio de solicitud inválido.');
   return Number(valor);
@@ -16,6 +20,7 @@ export function validarEntradaLote(entrada) {
   if (entrada.fecha !== ahora.toISODate()) throw error('Los pedidos de cobertura solo pueden registrarse para hoy.');
   if (!entrada.turno) throw error('Selecciona Turno A o Turno B.');
   const turno = validarTurnoCobertura(entrada.turno);
+  exigirAbierto(turno, ahora);
   const valida = validarSolicitudEntrada(entrada);
   if (valida.error) throw error(valida.error);
   if (typeof entrada.hora_entrega !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(entrada.hora_entrega)) throw error('Escribe la hora de entrega en formato de 24 horas, por ejemplo 17:30.');
@@ -30,6 +35,7 @@ export function validarEntradaLote(entrada) {
 function traducir(err) {
   if (['PGRST202', '42883'].includes(err.code)) return error('La actualización de coberturas aún no está disponible. Avisa a administración.', 503);
   const casos = [
+    ['cobertura_cerrada', cierre],
     ['menu_cobertura_desactualizado', 'El menú cambió desde que abriste este pedido. Vuelve a Mis pedidos, actualiza y abre un nuevo pedido para elegir entre las opciones vigentes.'],
     ['anticipacion_cobertura_insuficiente', 'Se requieren al menos dos horas antes de la entrega. Para cambiar un folio, debe haber margen tanto en su horario actual como en el nuevo.'],
     ['solicitud_cobertura_no_encontrada', 'No se encontró ese folio entre tus pedidos.'],
@@ -45,17 +51,28 @@ export async function estadoLotesSupervisor(supervisorId) {
   const [menu, solicitudes] = await Promise.all([db.getMenuCobertura(fecha), db.listLotesSupervisor(supervisorId, fecha)]);
   const minima = ahora.plus({ minutes: ANTICIPACION_COBERTURA_MIN });
   const redondeada = minima.startOf('minute').plus({ minutes: minima.second || minima.millisecond ? 1 : 0 });
-  return { fecha, ahora: ahora.toISO(), anticipacion_minutos: ANTICIPACION_COBERTURA_MIN,
-    abierto: menu?.activo === true && redondeada.toISODate() === fecha,
-    motivo: !menu?.activo ? 'sin_menu_especial' : redondeada.toISODate() !== fecha ? 'sin_ventana_hoy' : null,
-    hora_minima: redondeada.toISODate() === fecha ? redondeada.toFormat('HH:mm') : null,
+  const cortes = { turno_a: corteSupervisor('turno_a', ahora).toISO(), turno_b: corteSupervisor('turno_b', ahora).toISO() };
+  const cerrado = ahora >= corteSupervisor('turno_b', ahora);
+  return { fecha, cortes, ahora: ahora.toISO(), anticipacion_minutos: ANTICIPACION_COBERTURA_MIN,
+    abierto: !cerrado && menu?.activo === true && redondeada.toISODate() === fecha,
+    motivo: cerrado ? 'fuera_de_horario' : !menu?.activo ? 'sin_menu_especial' : redondeada.toISODate() !== fecha ? 'sin_ventana_hoy' : null,
+    hora_minima: !cerrado && redondeada.toISODate() === fecha ? redondeada.toFormat('HH:mm') : null,
     menu: menu?.activo ? { version:menu.actualizado_en, opciones: [1, 2, 3].map(i => ({ id: 'especial_' + i, texto: menu['opcion_' + i] })) } : null,
     solicitudes: solicitudes.map(s => ({ ...s, ...ventanaLoteCobertura(s, ahora),
       menu: s.menu_snapshot ? {opciones:[1,2,3].map(i => ({id:'especial_'+i,texto:s.menu_snapshot['opcion_'+i]}))} : null })) };
 }
 
+async function exigirFolioAbierto(supervisorId, solicitudId) {
+  const id = idLote(solicitudId);
+  exigirAbierto('turno_b');
+  const turno = await db.turnoLoteSupervisor(supervisorId, id);
+  if (!turno) throw error('No se encontró ese folio entre tus pedidos.', 404);
+  exigirAbierto(turno);
+}
+
 export async function guardarLoteSupervisor(supervisorId, entrada, solicitudId = null) {
   const datos = validarEntradaLote(entrada);
+  if (solicitudId != null) await exigirFolioAbierto(supervisorId, solicitudId);
   try {
     return await db.guardarLoteSupervisor({ ...datos, supervisor_id: supervisorId,
       version: solicitudId == null ? datos.menu_version : datos.version,
@@ -65,6 +82,7 @@ export async function guardarLoteSupervisor(supervisorId, entrada, solicitudId =
 }
 
 export async function cancelarLoteSupervisor(supervisorId, solicitudId, version) {
+  await exigirFolioAbierto(supervisorId, solicitudId);
   if (version != null && (typeof version !== 'string' || !DateTime.fromISO(version).isValid)) throw error('Actualiza el folio antes de cancelarlo.');
   try { return await db.cancelarLoteSupervisor(supervisorId, idLote(solicitudId), version || null); }
   catch (err) { throw traducir(err); }

@@ -53,4 +53,25 @@ await rechaza(()=>crear({fecha:'2026-11-10',persona:7}),'fecha_cobertura_invalid
 await pg.exec("update supervisores_cobertura set activo=false where id=2");await rechaza(()=>crear({supervisor:2,persona:8}),'supervisor_no_autorizado');
 const priv=(await pg.query("select has_function_privilege('anon','public.guardar_lote_cobertura_supervisor(bigint,date,varchar,varchar,text,text,jsonb,timestamptz,uuid,bigint,timestamptz)','EXECUTE') as anon,has_function_privilege('service_role','public.guardar_lote_cobertura_supervisor(bigint,date,varchar,varchar,text,text,jsonb,timestamptz,uuid,bigint,timestamptz)','EXECUTE') as servicio")).rows[0];assert.equal(priv.anon,false);assert.equal(priv.servicio,true);
 console.log('OK: igualdad exacta de dos horas, rechazo1h59, varios turnos/zonas, duplicados globales, reintentos, propiedad, versión, QR estable, entregas inmutables, cancelaciones y permisos');
+// v112 sobre los folios existentes, con reloj controlado solo en PostgreSQL local.
+for (const nombre of ['20261112005512_cambiar_menu_cobertura_fecha','20261113203243_menu_cobertura_semanal_versiones','20261217201248_corte_supervisores_cobertura']) {
+  const sql = await fs.readFile(repo+'/supabase/migrations/'+nombre+'.sql','utf8');
+  await pg.exec(sql);
+  if (nombre.endsWith('corte_supervisores_cobertura')) await pg.exec(sql.replaceAll('clock_timestamp()', 'public.qa_ahora()'));
+}
+const versionMenu=(await pg.query("select actualizado_en::text as v from menus_cobertura where fecha='2026-11-09'")).rows[0].v;
+for (const [turno,antes,corte,persona] of [['turno_a','06:59:59','07:00:00',8],['turno_b','13:59:59','14:00:00',9]]) {
+  const reloj = hora => pg.query('update qa_reloj set ahora=$1',['2026-11-09T'+hora+'-06:00']);
+  await reloj(antes);
+  const datos={turno,persona,hora:'18:00',version:versionMenu};
+  const folio=await crear(datos);
+  const version=(await pg.query('select actualizado_en::text as v from solicitudes_cobertura where id=$1',[folio.id])).rows[0].v;
+  await reloj(corte);
+  await rechaza(()=>crear({...datos,persona:10}),'cobertura_cerrada');
+  await rechaza(()=>crear({...datos,id:folio.id,version,hora:'18:30'}),'cobertura_cerrada');
+  await rechaza(()=>crear({...datos,id:folio.id,version,turno:'turno_b',hora:'19:00'}),'cobertura_cerrada');
+  await rechaza(()=>pg.query('select * from cancelar_lote_cobertura_supervisor($1,$2,$3)',[1,folio.id,version]),'cobertura_cerrada');
+  assert.equal((await crear({...datos,uuid:folio.idempotencia})).id,folio.id);
+  console.log('Corte verificado',turno,corte);
+}
 await pg.close();

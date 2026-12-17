@@ -44,14 +44,14 @@ function pintarPedidos() {
     return '<article class="pedido"><h3>' + escapar(s.folio) + ' · ' + estado + '</h3><p><b>' + (s.turno === 'turno_a' ? 'Turno A' : 'Turno B y extras') + ' · ' + escapar(GoLunchOperacion.ZONAS[s.zona]) + ' · ' + hora(s.entrega_programada_en) + '</b></p><p>' + s.total_porciones + ' alimento(s) · Recibe ' + escapar(s.responsable_nombre_snapshot) + ' #' + escapar(s.responsable_numero_snapshot) + '</p>' +
       (s.estado === 'confirmada' ? '<small>' + (s.editable ? 'Cambios y cancelación hasta las ' : 'Cambios cerrados a las ') + hora(s.limite_cambios_en) + '.</small>' : '') +
       '<details><summary>Ver empleados y platillos</summary><ul>' + s.items.map(i => '<li>#' + escapar(i.empleado_numero_snapshot) + ' · ' + escapar(i.empleado_nombre_snapshot) + ' — ' + escapar(i.opcion_texto) + (i.no_surtido_en ? ' · No surtido · Sin cargo al empleado' : '') + '</li>').join('') + '</ul></details>' +
-      (s.editable ? '<div class="pedido-acciones" data-limite="' + escapar(s.limite_cambios_en) + '"><button class="btn sec" onclick="editarSolicitud(' + s.id + ')">Modificar</button><button class="btn sec danger" onclick="cancelarSolicitud(' + s.id + ')">Cancelar pedido</button></div>' : '') + '</article>';
+      (s.editable ? '<div class="pedido-acciones" data-turno="' + escapar(s.turno) + '" data-limite="' + escapar(s.limite_cambios_en) + '"><button class="btn sec" onclick="editarSolicitud(' + s.id + ')">Modificar</button><button class="btn sec danger" onclick="cancelarSolicitud(' + s.id + ')">Cancelar pedido</button></div>' : '') + '</article>';
   }).join('') : '<p>No has registrado pedidos para hoy.</p>';
 }
 function descartarEditor() {
   return $('editor').classList.contains('oculto') || (!FILAS.some(f => f.numero || f.opcion_id) && !$('zona').value && !$('hora-entrega-input').value) || confirm('¿Volver sin guardar los cambios de este pedido?');
 }
 function abrirNuevo() {
-  if (OCUPADO || !ESTADO?.abierto || !descartarEditor()) return;
+  if (OCUPADO || !ESTADO?.abierto || cerrado('turno_b') || !descartarEditor()) return;
   EDITANDO = null; INTENTO = crypto.randomUUID(); FILAS = [{ numero:'',nombre:'',opcion_id:'' }];
   MENU_EDITOR = structuredClone(ESTADO.menu);
   RESPONSABLE = {numero:ESTADO.supervisor.numero_empleado,nombre:ESTADO.supervisor.nombre};
@@ -61,7 +61,7 @@ function abrirNuevo() {
 }
 function editarSolicitud(id) {
   const s = ESTADO.solicitudes.find(s => s.id === id);
-  if (OCUPADO || !s?.editable || !descartarEditor()) return;
+  if (OCUPADO || !s?.editable || vencido(s) || !descartarEditor()) return;
   if (!s.menu && !ESTADO.menu) { aviso('pedidos-aviso','El menú de este folio no está disponible. Actualiza tus pedidos.'); return; }
   MENU_EDITOR = structuredClone(s.menu || ESTADO.menu);
   EDITANDO = s; INTENTO = s.idempotencia || crypto.randomUUID();
@@ -89,15 +89,34 @@ function actualizarHorario() {
   const texto = ($('turno-servicio').value === 'turno_a' ? 'Turno A' : 'Turno B y extras') + ' · ' + (GoLunchOperacion.ZONAS[$('zona').value] || 'Selecciona zona') + ' · ' + ($('hora-entrega-input').value || 'Selecciona horario');
   $('fecha-servicio').textContent = texto; $('hora-entrega').textContent = $('hora-entrega-input').value || 'Selecciona horario'; actualizarReloj();
 }
+const avisoCorte = 'El horario de solicitud de coberturas ha finalizado. Para cualquier solicitud extraordinaria, comunícate con CICSA.';
+function cerrado(turno) {
+  return !ESTADO?.cortes?.[turno] || Date.now() + DESFASE >= Date.parse(ESTADO.cortes[turno]);
+}
+function vencido(s) {
+  return cerrado(s.turno) || Date.now() + DESFASE > Date.parse(s.limite_cambios_en);
+}
 function actualizarReloj() {
   if (!ESTADO) return;
   const ahora = Date.now() + DESFASE;
   const minima = new Date(Math.ceil((ahora + 120*60000) / 60000) * 60000);
   const fecha = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(minima);
-  $('btn-nuevo').disabled = !ESTADO.menu || fecha !== ESTADO.fecha;
+  const fin = cerrado('turno_b');
+  $('btn-nuevo').disabled = OCUPADO || !ESTADO.abierto || fin || fecha !== ESTADO.fecha;
+  if (fin && $('cerrado-texto').textContent !== avisoCorte) {
+    $('cerrado-titulo').textContent = 'Coberturas cerradas';
+    $('cerrado-texto').textContent = avisoCorte;
+    $('estado-cerrado').classList.remove('oculto');
+  }
+  const turno = $('turno-servicio');
+  for (const opcion of turno.options) opcion.disabled = cerrado(opcion.value);
+  const bloqueado = cerrado(turno.value) || (EDITANDO && vencido(EDITANDO));
+  $('btn-guardar').disabled = OCUPADO || !!bloqueado;
   $('hora-ayuda').textContent = 'Ejemplo: 17:30 = 5:30 p. m. ' + (fecha === ESTADO.fecha ? 'Hora mínima de entrega: ' + hora(minima.toISOString()) + '. ' : 'Ya no hay ventana de dos horas para hoy. ') + 'Hora local del comedor.';
   $('cuenta-regresiva').textContent = EDITANDO ? 'Cambios hasta las ' + hora(EDITANDO.limite_cambios_en) : 'Anticipación mínima: 2 horas';
-  document.querySelectorAll('.pedido-acciones[data-limite]').forEach(grupo => grupo.querySelectorAll('button').forEach(b => { b.disabled = OCUPADO || ahora > new Date(grupo.dataset.limite).getTime(); }));
+  if (bloqueado) $('cuenta-regresiva').textContent = fin ? 'Coberturas cerradas' :
+    EDITANDO && vencido(EDITANDO) ? 'Cambios cerrados para este folio' : 'Turno A cerrado. Selecciona el turno B.';
+  document.querySelectorAll('.pedido-acciones[data-limite]').forEach(grupo => grupo.querySelectorAll('button').forEach(b => { b.disabled = OCUPADO || cerrado(grupo.dataset.turno) || ahora > new Date(grupo.dataset.limite).getTime(); }));
 }
 function agregarPersona() { FILAS.push({numero:'',nombre:'',opcion_id:''}); pintarFilas(); actualizarTotal(); $('persona-num-' + (FILAS.length-1)).focus(); }
 function quitarPersona(i) { if (FILAS.length === 1) FILAS = [{numero:'',nombre:'',opcion_id:''}]; else FILAS.splice(i,1); pintarFilas(); actualizarTotal(); }
@@ -121,7 +140,9 @@ async function buscarResponsable() {
 }
 function actualizarTotal() { $('total').textContent = FILAS.filter(f => f.numero && f.opcion_id).length + ' alimentos'; }
 async function guardarSolicitud() {
-  if (OCUPADO) return; OCUPADO = true; aviso('solicitud-error','');
+  actualizarReloj();
+  if ($('btn-guardar').disabled) return;
+  OCUPADO = true; aviso('solicitud-error','');
   const controles = [...document.querySelectorAll('#editor input,#editor select,#editor button')]; controles.forEach(e => { e.disabled = true; });
   try {
     await buscarResponsable(); for (let i=0;i<FILAS.length;i++) if (FILAS[i].numero && !FILAS[i].nombre) await buscarPersona(i);
@@ -144,12 +165,13 @@ async function guardarSolicitud() {
 }
 async function cancelarSolicitud(id) {
   const s = ESTADO.solicitudes.find(s => s.id === id);
-  if (OCUPADO || !s?.editable || !confirm('¿Cancelar únicamente el pedido ' + s.folio + '?')) return;
+  if (OCUPADO || !s?.editable || vencido(s) || !confirm('¿Cancelar únicamente el pedido ' + s.folio + '?')) return;
   OCUPADO = true;
   try { await pedir('/lotes/' + id, {method:'DELETE',body:JSON.stringify({version:s.actualizado_en})}); aviso('pedidos-aviso','Pedido cancelado: ' + s.folio); OCUPADO = false; await cargar(); }
   catch (e) { aviso('pedidos-aviso',e.message); } finally { OCUPADO = false; actualizarReloj(); }
 }
 function salir(recargar = true) { SESION = null; localStorage.removeItem(LS); if (recargar) location.reload(); else { $('contenido').classList.add('oculto'); $('login').classList.remove('oculto'); } }
-setInterval(actualizarReloj,30000);
+setInterval(actualizarReloj,1000);
+document.addEventListener('visibilitychange', actualizarReloj);
 if (SESION?.token) cargar();
 if ('serviceWorker' in navigator) window.addEventListener('load',() => navigator.serviceWorker.register('/sw.js').catch(() => {}));

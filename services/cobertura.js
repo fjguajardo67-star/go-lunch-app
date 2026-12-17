@@ -8,8 +8,7 @@ import { DateTime } from 'luxon';
 import * as db from './supabase.js';
 import { ZONA, ZONAS_VALIDAS, horaTexto } from './menu.js';
 
-export const HORA_CORTE_COBERTURA = 14;
-export const MINUTO_CORTE_COBERTURA = 0;
+import { corteSupervisor } from './ventana-cobertura.js';
 export function validarTurnoCobertura(turno = "turno_b") {
   if (!["turno_a", "turno_b"].includes(turno)) {
     const e = new Error("Selecciona Turno A o Turno B y horas extras."); e.status = 400; throw e;
@@ -29,12 +28,7 @@ export function fechaCobertura() {
 export function horarioCobertura(turno = "turno_b") {
   validarTurnoCobertura(turno);
   const ahora = ahoraCobertura();
-  const corte = ahora.startOf('day').set({
-    hour: turno === "turno_a" ? 7 : HORA_CORTE_COBERTURA,
-    minute: MINUTO_CORTE_COBERTURA,
-    second: 0,
-    millisecond: 0
-  });
+  const corte = corteSupervisor(turno, ahora);
   return {
     turno,
     fecha: ahora.toISODate(),
