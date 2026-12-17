@@ -64,7 +64,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   <main>
     <section id="login">
       <div class="lead"><h1>Pedidos especiales para tu equipo.</h1><p>Acceso exclusivo para supervisores autorizados por Glovis.</p></div>
-      <div class="timing" aria-label="Reglas del servicio"><div><b>2 horas</b><span>Anticipación mínima</span></div><div><b>A y B</b><span>Horarios por pedido</span></div><div><b>ASLA / REFIS</b><span>Zona por pedido</span></div></div>
+      <div class="timing" aria-label="Reglas del servicio"><div><b>2 horas</b><span>Anticipación mínima</span></div><div><b>7:00 a. m.</b><span>Cierre A</span></div><div><b>2:00 p. m.</b><span>Cierre B y extras</span></div></div>
       <form class="panel" onsubmit="event.preventDefault();entrar()">
         <h2>Acceso de supervisor</h2><p>Usa el número de tu gafete y la clave que te entregó CICSA.</p>
         <label for="numero">Número de empleado</label>
@@ -78,9 +78,10 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
     <section id="contenido" class="oculto">
       <div class="session"><div><strong id="supervisor-nombre">—</strong><span id="supervisor-numero">—</span></div><button class="link" onclick="salir()">Cerrar sesión</button></div>
+      <p class="hora-ayuda">Cierre local de pedidos, cambios y cancelaciones · A a las 7:00 a. m. · B y extras a las 2:00 p. m. Se requieren al menos dos horas antes de la entrega.</p>
       <div class="sesion-acciones"><button class="btn" id="btn-nuevo" type="button" onclick="abrirNuevo()">Nuevo pedido</button><button class="btn sec" type="button" onclick="cargar()">Actualizar mis pedidos</button></div>
       <div id="pedidos-aviso" class="notice oculto" role="status" aria-live="polite"></div>
-      <div id="estado-cerrado" class="panel empty oculto">
+      <div id="estado-cerrado" role="status" class="panel empty oculto">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         <h2 id="cerrado-titulo">Sin horario disponible hoy</h2><p id="cerrado-texto">Cada pedido requiere al menos dos horas antes de la entrega.</p>
       </div>
