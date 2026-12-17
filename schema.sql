@@ -1213,3 +1213,27 @@ values ('cc7889a6-b88b-4f02-8cd6-e23ad1cd8f56','Nuevo platillo','Ensalada del Ch
 'Lechugas mixtas, carnes frías, queso rallado y rebanadas de huevo duro.',
 'chef','2026-12-15',true,true) on conflict (id) do nothing;
 commit;
+
+-- Clics diarios del botón de Facebook en la campaña de Glovis
+begin;
+set local lock_timeout = '3s';
+create table if not exists public.glovis_clics_facebook (
+  campana timestamptz not null,
+  fecha date not null,
+  clics bigint not null default 0 check (clics >= 0),
+  primary key (campana, fecha)
+);
+alter table public.glovis_clics_facebook enable row level security;
+revoke all on public.glovis_clics_facebook from public, anon, authenticated;
+grant select, insert, update on public.glovis_clics_facebook to service_role;
+
+create or replace function public.glovis_registrar_clic_facebook(p_campana timestamptz, p_fecha date)
+returns void language sql security invoker set search_path = '' as $$
+  insert into public.glovis_clics_facebook as totales (campana, fecha, clics)
+  values (p_campana, p_fecha, 1)
+  on conflict (campana, fecha) do update set clics = totales.clics + 1;
+$$;
+revoke all on function public.glovis_registrar_clic_facebook(timestamptz,date) from public, anon, authenticated;
+grant execute on function public.glovis_registrar_clic_facebook(timestamptz,date) to service_role;
+commit;
+notify pgrst, 'reload schema';

@@ -1,5 +1,6 @@
 import express from 'express';
 import { DateTime } from 'luxon';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ZONA } from '../services/menu.js';
 import { autorizarPanel } from '../services/acceso-panel.js';
@@ -9,6 +10,9 @@ const hoy = () => DateTime.now().setZone(ZONA).toISODate();
 const campos = 'id,tipo,titulo,descripcion,tiene_imagen,inicio,fin,destacada,actualizado';
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const fecha = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && DateTime.fromISO(v).isValid;
+const pedidoHtml = readFileSync(new URL('../public/pedido.html', import.meta.url), 'utf8');
+const inicioFacebook = pedidoHtml.match(/id="campana-facebook"[^>]*\bdata-inicio="([^"]+)"/)?.[1];
+const semanaMs = 7 * 24 * 60 * 60 * 1000;
 
 export function validarPublicacion(body) {
   const { tipo, titulo, descripcion, inicio, fin, activa, destacada, imagen } = body || {};
@@ -28,7 +32,7 @@ export function validarPublicacion(body) {
   return datos;
 }
 
-export function publicaciones(db) {
+export function publicaciones(db, reloj = Date.now) {
   const router = express.Router();
   const tabla = () => db.from('glovis_publicaciones');
   function vigentes(query) {
@@ -66,12 +70,32 @@ export function publicaciones(db) {
     if (error) throw error;
     res.sendStatus(204);
   }));
+  router.post('/pedido/publicaciones/facebook/clic',manejar(async (req,res) => {
+    const origen = req.get('sec-fetch-site');
+    if (origen && origen !== 'same-origin') return res.sendStatus(403);
+    const ahora = reloj();
+    const inicio = Date.parse(inicioFacebook);
+    if (!(ahora >= inicio && ahora < inicio + semanaMs)) return res.sendStatus(410);
+
+    const {error} = await db.rpc('glovis_registrar_clic_facebook', {
+      p_campana: inicioFacebook,
+      p_fecha: DateTime.fromMillis(ahora, {zone: ZONA}).toISODate()
+    });
+    if (error) throw error;
+    res.sendStatus(204);
+  }));
   const ruta = '/api/publicaciones';
   router.use(ruta,autorizarPanel,(req,res,next) => {
     if (req.rolPanel !== 'admin') return res.status(403).json({error:'Solo administración.'});
     next();
   });
   router.get(ruta,lista(true));
+  router.get(ruta+'/facebook/clics',manejar(async (req,res) => {
+    const {data,error} = await db.from('glovis_clics_facebook').select('fecha,clics')
+      .eq('campana',inicioFacebook).order('fecha');
+    if (error) throw error;
+    res.json({ clics: data.reduce((total, dia) => total + Number(dia.clics), 0), por_dia: data });
+  }));
   router.get(ruta+'/:id/foto',foto(true));
   router.post([ruta,ruta+'/:id'],express.json({limit:'700kb'}),manejar(async (req,res) => {
     const datos = validarPublicacion(req.body);

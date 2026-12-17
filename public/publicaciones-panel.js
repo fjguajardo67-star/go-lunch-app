@@ -5,9 +5,19 @@ function iniciarPublicaciones(api, fechaComedor, fotoPrivada) {
   const estado = document.getElementById('pub-estado');
   const preview = document.getElementById('pub-preview');
   const lista = document.getElementById('pub-lista');
+  const clicsFacebook = document.getElementById('pub-facebook-clics');
   let original, imagen, generacion = 0, url;
   panel.hidden = false;
-  panel.ontoggle = () => { if (panel.open && form.hidden) cargar(); };
+  panel.ontoggle = () => {
+    if (!panel.open) return;
+    if (form.hidden) cargar();
+    api('/api/publicaciones/facebook/clics').then(datos => {
+      const dias = datos.por_dia.map(dia => dia.fecha + ' · ' + dia.clics).join(', ');
+      clicsFacebook.textContent = 'Clics de la campaña de Facebook: ' + datos.clics + (dias ? ' (' + dias + ')' : '');
+    }).catch(() => {
+      clicsFacebook.textContent = 'Clics de la campaña de Facebook: dato no disponible.';
+    });
+  };
   function foto(src) {
     if (url) URL.revokeObjectURL(url);
     url = null;
