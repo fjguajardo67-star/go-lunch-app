@@ -39,6 +39,13 @@
   .instalacion summary{cursor:pointer;min-height:48px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
   .instalacion p{margin:8px 0}
 </style>
+<style>
+#bandeja[hidden]{display:none}
+#bandeja label{display:block;line-height:1.5;padding:12px 0;margin:0;border-top:1px solid #d9e2ec;text-transform:none;letter-spacing:normal;font-size:1rem}
+#bandeja input[type=checkbox]{width:22px;height:22px;margin:0 6px 0 0;vertical-align:middle;display:inline-block}
+#bandeja strong,.persona-nombre.conflicto{color:#aa1827}
+#bandeja section{margin-top:20px}
+</style>
 </head>
 <body>
 <!--
@@ -86,6 +93,12 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
         <h2 id="cerrado-titulo">Sin horario disponible hoy</h2><p id="cerrado-texto">Cada pedido requiere al menos dos horas antes de la entrega.</p>
       </div>
 
+      <section id="bandeja" hidden class="panel" aria-labelledby="titulo-bandeja">
+        <h2 id="titulo-bandeja">Por autorizar · Turno B</h2>
+        <p>Actualiza antes de revisar. Las solicitudes llegan hasta la 1:30 p. m. y vencen a las 2:00 p. m. Solo las aprobadas pasan a cocina.</p>
+        <div id="bandeja-lista" aria-live="polite"></div>
+        <p>Para un visitante o nuevo ingreso, usa Nuevo pedido con tu número #10129. Cada comida adicional requiere un folio separado a tu nombre.</p>
+      </section>
       <section id="historial" class="panel"><h2>Mis pedidos de hoy</h2><p id="historial-fecha">Cada folio conserva su turno, zona, horario y responsable.</p><div id="pedidos-lista"></div></section>
 
       <div id="editor" class="oculto">
@@ -122,6 +135,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 </div>
 
 <script src="/operacion.js"></script>
+<script src="/bandeja-cobertura.js"></script>
 <script src="/cobertura-lotes.js"></script>
 </body>
 </html>

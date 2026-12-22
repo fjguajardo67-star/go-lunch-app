@@ -11,7 +11,11 @@ async function pedir(ruta, opciones = {}) {
   const r = await fetch('/cobertura' + ruta, { ...opciones, headers:auth(), cache:'no-store' });
   const d = await r.json();
   if (r.status === 401) { salir(false); aviso('login-error',d.error || 'Vuelve a iniciar sesión.'); throw new Error(d.error || 'Vuelve a iniciar sesión.'); }
-  if (!r.ok) throw new Error((d.error || 'No se pudo completar la solicitud.') + (d.detalle ? ' ' + d.detalle : ''));
+  if (!r.ok) {
+    const e = new Error((d.error || 'No se pudo completar la solicitud.') + (d.detalle ? ' ' + d.detalle : ''));
+    e.detalle = d.detalle;
+    throw e;
+  }
   return d;
 }
 async function entrar() {
@@ -33,7 +37,9 @@ async function cargar() {
     $('estado-cerrado').classList.toggle('oculto', d.abierto);
     $('cerrado-titulo').textContent = d.motivo === 'sin_menu_especial' ? 'Menú especial pendiente' : 'Sin horario disponible hoy';
     $('cerrado-texto').textContent = d.motivo === 'sin_menu_especial' ? 'CICSA todavía no publica las opciones de hoy. Tus folios anteriores siguen disponibles.' : 'Ya no hay dos horas disponibles antes de terminar hoy. Tus pedidos confirmados siguen vigentes.';
-    pintarPedidos(); actualizarReloj(); return true;
+    pintarPedidos(); actualizarReloj();
+    if (typeof mostrarBandeja === 'function') await mostrarBandeja(d.supervisor.numero_empleado);
+    return true;
   } catch (e) {
     aviso(SESION ? 'pedidos-aviso' : 'login-error','No se pudo actualizar. ' + e.message + ' La última consulta no confirma cambios nuevos.'); return false;
   }
@@ -102,6 +108,7 @@ function actualizarReloj() {
   const minima = new Date(Math.ceil((ahora + 120*60000) / 60000) * 60000);
   const fecha = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(minima);
   const fin = cerrado('turno_b');
+  if (fin) document.querySelectorAll('#bandeja input,#bandeja button').forEach(c => { c.disabled = true; });
   $('btn-nuevo').disabled = OCUPADO || !ESTADO.abierto || fin || fecha !== ESTADO.fecha;
   if (fin && $('cerrado-texto').textContent !== avisoCorte) {
     $('cerrado-titulo').textContent = 'Coberturas cerradas';
@@ -160,7 +167,18 @@ async function guardarSolicitud() {
     $('editor').classList.add('oculto'); $('historial').classList.remove('oculto'); EDITANDO = null; FILAS = []; INTENTO = null;
     aviso('pedidos-aviso','Pedido confirmado: ' + respuesta.solicitud.folio + '. Cocina ya puede consultarlo.');
     OCUPADO = false; await cargar();
-  } catch (e) { aviso('solicitud-error',e.message); }
+  } catch (e) {
+    if (e.detalle) {
+      const numeros = e.detalle.split(',').map(n => n.trim());
+      FILAS.forEach((f,i) => {
+        const conflicto = numeros.includes(f.numero);
+        const nodo = $('persona-nombre-' + i);
+        nodo.classList.toggle('conflicto',conflicto);
+        nodo.textContent = conflicto ? f.nombre + ' · ' + e.message : f.nombre;
+      });
+    }
+    aviso('solicitud-error',e.message);
+  }
   finally { OCUPADO = false; controles.forEach(e => { e.disabled = false; }); actualizarReloj(); }
 }
 async function cancelarSolicitud(id) {
