@@ -123,6 +123,11 @@ export function validarReceptorEscaneado(empleado, numero, nombre) {
 export function traducirErrorBD(err) {
   const bruto = String(err?.message || err || '');
   const casos = [
+    ['regular_mismo_turno:', 409, 'regular_mismo_turno', 'Ya hay pedido regular en este turno. No se puede duplicar la comida.'],
+    ['requiere_autorizacion:', 409, 'requiere_autorizacion', 'Hay una solicitud pendiente de autorización para'],
+    ['bandeja_cambio', 409, 'bandeja_cambio', 'La solicitud o el menú cambió. Actualiza y revisa otra vez.'],
+    ['folio_bandeja', 409, 'folio_bandeja', 'Este folio autorizado solo admite cancelación dentro del horario.'],
+    ['empleado_inactivo', 404, 'empleado_inactivo', 'Revisa tu número de empleado activo.'],
     ['cobertura_cerrada', 409, 'fuera_de_horario', 'El periodo de solicitudes de este turno ya cerró.'],
     ['fecha_cobertura_invalida', 409, 'fecha_invalida', 'La cobertura solo puede solicitarse para hoy.'],
     ['supervisor_no_autorizado', 403, 'no_autorizado', 'Tu autorización de supervisor no está activa.'],

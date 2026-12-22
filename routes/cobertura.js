@@ -143,3 +143,22 @@ coberturaRouter.delete('/solicitud', async (req, res) => {
     res.status(err.status || 500).json({ error: err.message, motivo: err.motivo });
   }
 });
+
+coberturaRouter.post('/bandeja', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (String(req.supervisor.empleados.numero_empleado) !== '10129') {
+    return res.status(403).json({ error: 'Solo el supervisor #10129 puede revisar estas solicitudes.' });
+  }
+  const { accion, zona, revisiones } = req.body || {};
+  if (!['bandeja', 'aprobar', 'rechazar'].includes(accion) ||
+      (accion !== 'bandeja' && (!Array.isArray(revisiones) || !revisiones.length ||
+        !revisiones.every(id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id))))) {
+    return res.status(400).json({ error: 'Revisa tu selección.' });
+  }
+  try {
+    res.json(await db.coberturaB(accion, { zona, revisiones }, req.supervisor.id));
+  } catch (err) {
+    const e = cobertura.traducirErrorBD(err);
+    res.status(e.status).json({ error: e.message, detalle: e.detalle });
+  }
+});

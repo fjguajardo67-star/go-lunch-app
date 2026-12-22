@@ -242,7 +242,7 @@ adminRouter.post('/cobertura/extraordinarias', async (req, res) => {
   try {
     const solicitud = await autorizarExtraordinaria(req.body || {}, req.rolPanel);
     res.json({ ok: true, solicitud });
-  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+  } catch (err) { res.status(err.status || 500).json({ error: err.message, detalle: err.detalle }); }
 });
 
 // Glovis decide quién está autorizado; CICSA lo selecciona de la plantilla
