@@ -8,6 +8,10 @@ async function mostrarBandeja(numero) {
   try {
     const datos = await pedir('/bandeja', {method:'POST', body:JSON.stringify({accion:'bandeja'})});
     if (panel.hidden || !SESION || String(ESTADO.supervisor.numero_empleado) !== '10129') return;
+    const autorizados = new Set((datos.folios || []).map(String));
+    document.querySelectorAll('[data-editar-folio]').forEach(boton => {
+      if (autorizados.has(boton.dataset.editarFolio)) boton.remove();
+    });
     lista.textContent = datos.cerrada ? 'Cerrada · ' + datos.filas.length + ' sin autorizar.' :
       datos.filas.length ? '' : 'Sin solicitudes pendientes.';
     if (datos.cerrada) return;

@@ -1530,7 +1530,8 @@ BEGIN
       FROM public.glovis_bandeja q JOIN public.empleados u ON u.telefono=q.telefono
       LEFT JOIN public.pedidos r ON r.empleado_telefono=q.telefono AND r.fecha_menu=dia AND r.turno='turno_b'
       WHERE q.fecha=dia AND q.estado='pendiente';
-    RETURN jsonb_build_object('cerrada',ahora>=limite,'filas',coalesce(lista,'[]'::jsonb));
+    RETURN jsonb_build_object('cerrada',ahora>=limite,'filas',coalesce(lista,'[]'::jsonb),
+      'folios',(SELECT jsonb_agg(DISTINCT folio_id) FROM public.glovis_bandeja WHERE fecha=dia AND folio_id IS NOT NULL));
   END IF;
   IF ahora>=limite THEN RAISE EXCEPTION 'cobertura_cerrada'; END IF;
   IF p_accion NOT IN ('aprobar','rechazar') OR p_accion IS NULL OR coalesce(jsonb_array_length(seleccion),0)=0 THEN RAISE EXCEPTION 'sin_alimentos'; END IF;
@@ -1543,6 +1544,11 @@ BEGIN
     supervisor_id=p_supervisor_id,resuelto_en=clock_timestamp()
     WHERE fecha=dia AND zona=area AND estado='pendiente' AND seleccion ? revision::text;
   IF p_accion='aprobar' THEN
+    IF EXISTS (SELECT FROM public.glovis_bandeja q JOIN public.pedidos r
+        ON r.empleado_telefono=q.telefono AND r.fecha_menu=q.fecha AND r.turno='turno_b'
+        WHERE q.fecha=dia AND seleccion ? q.revision::text) THEN
+      RAISE EXCEPTION 'bandeja_cambio';
+    END IF;
     SELECT * INTO STRICT lote FROM public.guardar_lote_cobertura_supervisor(p_supervisor_id,dia,'turno_b',area::varchar,
       'CE-'||to_char(dia,'YYYYMMDD')||'-'||upper(left(gen_random_uuid()::text,8)),'10129',lista,
       (dia+CASE WHEN area='zona_vdc' THEN time '18:00' ELSE time '17:30' END) AT TIME ZONE 'America/Mexico_City',
@@ -1661,7 +1667,7 @@ BEGIN
     FROM jsonb_array_elements(p_items) x
     JOIN public.empleados e ON e.numero_empleado=trim(x->>'numero_empleado')
     JOIN public.pedidos r ON r.empleado_telefono=e.telefono AND r.fecha_menu=p_fecha AND r.turno=p_turno
-    WHERE true AND NOT (e.numero_empleado='10129' AND v_empleado.numero_empleado='10129');
+    WHERE NOT (e.numero_empleado='10129' AND v_empleado.numero_empleado='10129');
   IF v_error IS NOT NULL THEN RAISE EXCEPTION 'regular_mismo_turno:%',v_error; END IF;
 
   -- Volver a leer el reloj tras los bloqueos. Rige el primer corte entre ambos turnos.
@@ -1775,8 +1781,7 @@ BEGIN
   SELECT string_agg(e.numero_empleado,', ') INTO v_error
     FROM jsonb_array_elements(p_items) x
     JOIN public.empleados e ON e.numero_empleado=trim(x->>'numero_empleado')
-    JOIN public.pedidos r ON r.empleado_telefono=e.telefono AND r.fecha_menu=p_fecha AND r.turno=p_turno
-    WHERE true;
+    JOIN public.pedidos r ON r.empleado_telefono=e.telefono AND r.fecha_menu=p_fecha AND r.turno=p_turno;
   IF v_error IS NOT NULL THEN RAISE EXCEPTION 'regular_mismo_turno:%',v_error; END IF;
 
   INSERT INTO public.solicitudes_cobertura (
