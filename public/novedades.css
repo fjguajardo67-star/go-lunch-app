@@ -77,3 +77,18 @@
   text-decoration:underline;
 }
 .campana-facebook-acciones :is(a,button):focus-visible { outline:3px solid #081e44; outline-offset:2px; }
+
+.novedad-cobertura {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:48px;
+  padding:10px 16px;
+  margin:12px auto;
+  border-radius:14px;
+  background:#075641;
+  color:white;
+  font-weight:700;
+  text-decoration:none;
+}
+.novedad-cobertura:focus-visible { outline:3px solid #095ad4; outline-offset:3px; }
