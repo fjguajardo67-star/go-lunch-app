@@ -1,6 +1,7 @@
 // routes/cobertura.js — API de supervisores para coberturas del segundo turno
 
 import express from 'express';
+import { gestionarAviso } from '../services/avisos-cobertura.js';
 import * as db from '../services/supabase.js';
 import * as cobertura from '../services/cobertura.js';
 import { estadoLotesSupervisor, guardarLoteSupervisor, cancelarLoteSupervisor } from '../services/lotes-cobertura.js';
@@ -73,6 +74,8 @@ coberturaRouter.use(async (req, res, next) => {
     res.status(500).json({ error: 'No se pudo validar la sesión.' });
   }
 });
+
+coberturaRouter.post('/aviso-cobertura', gestionarAviso(db.supabase,'10129'));
 
 coberturaRouter.get('/lotes', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');

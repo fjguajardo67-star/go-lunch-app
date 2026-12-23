@@ -38,7 +38,13 @@ async function cargar() {
     $('cerrado-titulo').textContent = d.motivo === 'sin_menu_especial' ? 'Menú especial pendiente' : 'Sin horario disponible hoy';
     $('cerrado-texto').textContent = d.motivo === 'sin_menu_especial' ? 'CICSA todavía no publica las opciones de hoy. Tus folios anteriores siguen disponibles.' : 'Ya no hay dos horas disponibles antes de terminar hoy. Tus pedidos confirmados siguen vigentes.';
     pintarPedidos(); actualizarReloj();
+    const gerardo = String(d.supervisor.numero_empleado) === '10129';
+    window.configurarAviso?.(gerardo ? datos => pedir('/aviso-cobertura',{method:'POST',body:JSON.stringify(datos)}) : null);
     if (typeof mostrarBandeja === 'function') await mostrarBandeja(d.supervisor.numero_empleado);
+    if (gerardo && location.hash === '#aviso-cobertura') {
+      $('bandeja').scrollIntoView();
+      history.replaceState(null,'',location.pathname);
+    }
     return true;
   } catch (e) {
     aviso(SESION ? 'pedidos-aviso' : 'login-error','No se pudo actualizar. ' + e.message + ' La última consulta no confirma cambios nuevos.'); return false;
@@ -189,6 +195,11 @@ async function cancelarSolicitud(id) {
   catch (e) { aviso('pedidos-aviso',e.message); } finally { OCUPADO = false; actualizarReloj(); }
 }
 function salir(recargar = true) { SESION = null; localStorage.removeItem(LS); if (recargar) location.reload(); else { $('contenido').classList.add('oculto'); $('login').classList.remove('oculto'); } }
+navigator.serviceWorker?.addEventListener('message', e => {
+  if (e.data?.tipo !== 'revisar-coberturas') return;
+  location.hash = 'aviso-cobertura';
+  if (SESION?.token) cargar();
+});
 setInterval(actualizarReloj,1000);
 document.addEventListener('visibilitychange', actualizarReloj);
 if (SESION?.token) cargar();
