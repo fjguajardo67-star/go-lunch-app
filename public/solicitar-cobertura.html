@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cobertura de hoy · Go Lunch</title>
+<style>
+*{box-sizing:border-box}
+body{font:17px/1.5 system-ui,sans-serif;color:#10264c;margin:auto;padding:24px;max-width:500px}
+a{color:#063c96;font-weight:650}
+h1{font-size:2rem;line-height:1.15;letter-spacing:-.04em;margin-bottom:12px}
+p{margin:8px 0 20px}
+label{display:block;font-weight:650}
+button,input,select{display:block;width:100%;min-height:52px;font:inherit;border:1px solid #7788a2;background:white;color:inherit;padding:10px;border-radius:12px;margin:6px 0 16px}
+button{background:#073e98;color:white;font-weight:700;border:none;cursor:pointer}
+button:disabled{opacity:.65}
+#estado:not(:empty){border-left:4px solid #15724d;background:#eef8f3;padding:14px;margin:20px 0;white-space:pre-line}
+#aviso{color:#a01826}
+</style>
+</head>
+<body>
+<main>
+<a href="/pedido.html">← Go Lunch</a>
+<h1 id="titulo">Cobertura de hoy</h1>
+<p>Turno B · Solicita o cambia tu comida antes de la 1:30 p. m. Solo llega a cocina si el supervisor la autoriza antes de las 2:00 p. m.</p>
+<form id="consulta" aria-labelledby="titulo">
+<label for="numero">Número de empleado</label>
+<input id="numero" name="numero" inputmode="numeric" pattern="[0-9]+" maxlength="20" autocomplete="off" required>
+<button>Consultar mi cobertura</button>
+</form>
+<div id="estado" role="status"></div>
+<p id="aviso" role="alert"></p>
+<form id="solicitud" hidden aria-label="Solicitud de cobertura del turno B">
+<label for="zona">Zona y hora de entrega</label>
+<select id="zona" required>
+<option value="">Selecciona tu zona</option>
+<option value="zona_refris">REFIS · 5:30 p. m.</option>
+<option value="zona_vdc">ASLA · 6:00 p. m.</option>
+</select>
+<label for="plato">Platillo</label>
+<select id="plato" required></select>
+<button id="enviar">Enviar al supervisor</button>
+</form>
+</main>
+<script src="/solicitar-cobertura.js"></script>
+</body>
+</html>

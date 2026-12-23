@@ -1124,3 +1124,12 @@ function protegerProvisional(telefono) {
     throw Object.assign(new Error('La identidad provisional conserva el nombre original del pedido.'), {status:409});
   }
 }
+
+// Solo los controladores autenticados pueden suministrar supervisorId.
+export async function coberturaB(accion, datos, supervisorId = null) {
+  const { data, error } = await supabase.rpc('glovis_cobertura_b', {
+    p_accion: accion, p_datos: datos, p_supervisor_id: supervisorId
+  });
+  if (error) throw error;
+  return data;
+}

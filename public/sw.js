@@ -9,7 +9,7 @@
 // Al cambiar los archivos de /public hay que subirle el número a VERSION: eso
 // tira el caché viejo. Las páginas van por red primero, así que se actualizan
 // solas; el número importa sobre todo para íconos y librerías.
-const VERSION = 'v112';
+const VERSION = 'v113';
 const CACHE = 'golunch-' + VERSION;
 
 // jsQR es lo que lee los códigos con la cámara. Vivía en un CDN, y por eso un
@@ -27,6 +27,9 @@ const PRECARGA = [
   '/etiqueta-entrega.js',
   '/fechas-comedor.js',
   '/cobertura-lotes.js',
+  '/bandeja-cobertura.js',
+  '/solicitar-cobertura.js',
+  '/solicitar-cobertura.html',
   '/menu-cobertura-semanal.js',
   '/menu-cobertura-semanal.css',
   '/reportes-excel.js',

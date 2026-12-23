@@ -1,3 +1,4 @@
+import { traducirErrorBD } from '../services/cobertura.js';
 import { esAccesoProvisional, identificarProvisional, exigirNuevoIngreso } from '../services/provisional.js';
 // routes/pedido.js — API pública que consume la página web del empleado
 //
@@ -174,5 +175,21 @@ pedidoRouter.post('/', async (req, res) => {
   } catch (err) {
     console.error('[Pedido] Error registrando pedido:', err);
     res.status(err.status === 409 ? 409 : 500).json({ error: err.status === 409 ? err.message : 'No se pudo registrar tu pedido. Intenta de nuevo.' });
+  }
+});
+
+// La solicitud no genera un pedido hasta que se autorice el lote.
+pedidoRouter.post('/cobertura', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const { accion, numero_empleado, zona, opcion, revision, menu_version } = req.body || {};
+  const numero = String(numero_empleado || '').trim();
+  if (!['consultar', 'solicitar'].includes(accion) || !/^\d{1,20}$/.test(numero)) {
+    return res.status(400).json({ error: 'Escribe tu número de empleado activo.' });
+  }
+  try {
+    res.json(await db.coberturaB(accion, { numero_empleado: numero, zona, opcion, revision, menu_version }));
+  } catch (err) {
+    const e = traducirErrorBD(err);
+    res.status(e.status).json({ error: e.message });
   }
 });

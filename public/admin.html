@@ -1745,6 +1745,7 @@
       const datos = await res.json().catch(()=>({}));
       const error = new Error(datos.error || res.status);
       error.status = res.status;
+      error.detalle = datos.detalle;
       error.motivo = datos.motivo || datos.codigo || datos.code || '';
       throw error;
     }
@@ -3712,7 +3713,7 @@
       if (!config.opciones.length) {
         EXTRA_CONFIG = null; avisoExtraordinaria('No hay menú especial activo para hoy. Administración debe publicarlo antes de registrar el pedido.', 'err'); return;
       }
-      EXTRA_CONFIG = config; EXTRA_FILAS = []; EXTRA_INTENTO = null;
+      EXTRA_CONFIG = config; EXTRA_FILAS = []; EXTRA_CONFLICTOS = []; EXTRA_INTENTO = null;
       pintarExtraordinaria(); boton.disabled = false;
       avisoExtraordinaria('Servicio de hoy: ' + config.fecha + '. Autoriza únicamente si hay ventana de preparación y entrega.');
     } catch (e) { avisoExtraordinaria(e.message, 'err'); }
@@ -3736,13 +3737,15 @@
   }
 
   function quitarExtraordinaria(indice) {
+    EXTRA_CONFLICTOS = EXTRA_CONFLICTOS.filter(n => n !== EXTRA_FILAS[indice].numero_empleado);
     EXTRA_FILAS.splice(indice, 1); pintarExtraordinaria();
   }
 
+  let EXTRA_CONFLICTOS = [];
   function pintarExtraordinaria() {
     document.getElementById('extra-items').innerHTML = EXTRA_FILAS.length
       ? '<div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>Empleado</th><th>Platillo</th><th>Acción</th></tr></thead><tbody>' + EXTRA_FILAS.map((f,i) =>
-        '<tr><td>#' + escaparHtml(f.numero_empleado) + ' · ' + escaparHtml(empleadoExtraordinaria(f.numero_empleado)?.nombre || '') + '</td><td>' +
+        '<tr><td>' + (EXTRA_CONFLICTOS.includes(f.numero_empleado) ? '<b style="color:#a41528">Revisar · </b>' : '') + '#' + escaparHtml(f.numero_empleado) + ' · ' + escaparHtml(empleadoExtraordinaria(f.numero_empleado)?.nombre || '') + '</td><td>' +
         escaparHtml(EXTRA_CONFIG.opciones.find(o => o.id === f.opcion_id)?.texto || '') + '</td><td><button class="accion mini sec" type="button" onclick="quitarExtraordinaria(' + i + ')">Quitar</button></td></tr>').join('') + '</tbody></table></div>'
       : '<p style="font-size:.8rem;margin-top:10px">Agrega a las personas que recibirán este pedido.</p>';
   }
@@ -3783,13 +3786,17 @@
         const b = document.createElement('button'); b.className = 'accion sec'; b.type = 'button'; b.textContent = texto;
         b.addEventListener('click',()=>imprimirFolioCobertura(tipo,s.id,s.fecha_servicio,s.turno)); impresos.append(b);
       }
-      EXTRA_FILAS = []; EXTRA_INTENTO = null; pintarExtraordinaria();
+      EXTRA_FILAS = []; EXTRA_CONFLICTOS = []; EXTRA_INTENTO = null; pintarExtraordinaria();
       document.getElementById('extra-motivo').value = '';
       document.getElementById('cov-fecha').value = s.fecha_servicio; document.getElementById('cov-turno').value = s.turno;
       await cargarSolicitudesCobertura(s.fecha_servicio);
       if (document.getElementById('pe-fecha').value === s.fecha_servicio) await verPedidos();
     } catch(e) {
-      if(e.message.includes('El menú cambió')) { EXTRA_CONFIG=null; avisoExtraordinaria(e.message+' Cierra y vuelve a abrir Pedido extraordinario para consultar las opciones vigentes.', 'err'); }
+      if (e.detalle) {
+        EXTRA_CONFLICTOS = e.detalle.split(',').map(n => n.trim());
+        pintarExtraordinaria();
+        avisoExtraordinaria(e.message + ' ' + e.detalle + '. Retira las filas marcadas para continuar.', 'err');
+      } else if(e.message.includes('El menú cambió')) { EXTRA_CONFIG=null; avisoExtraordinaria(e.message+' Cierra y vuelve a abrir Pedido extraordinario para consultar las opciones vigentes.', 'err'); }
       else avisoExtraordinaria(e.message + ' Puedes reintentar con los mismos datos.', 'err');
     }
     finally { boton.disabled = false; boton.textContent = 'Autorizar y registrar pedido'; }
