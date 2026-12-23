@@ -9,7 +9,7 @@
 // Al cambiar los archivos de /public hay que subirle el número a VERSION: eso
 // tira el caché viejo. Las páginas van por red primero, así que se actualizan
 // solas; el número importa sobre todo para íconos y librerías.
-const VERSION = 'v114';
+const VERSION = 'v115';
 const CACHE = 'golunch-' + VERSION;
 
 // jsQR es lo que lee los códigos con la cámara. Vivía en un CDN, y por eso un
@@ -28,6 +28,7 @@ const PRECARGA = [
   '/fechas-comedor.js',
   '/cobertura-lotes.js',
   '/bandeja-cobertura.js',
+  '/avisos-cobertura.js',
   '/solicitar-cobertura.js',
   '/solicitar-cobertura.html',
   '/menu-cobertura-semanal.js',
@@ -190,4 +191,28 @@ self.addEventListener('fetch', evento => {
   // Lo demás —la API en /api y en /pedido— ni se toca: la lista del día y el
   // estado del comedor cambian durante el servicio, y la app de entrega ya
   // guarda su propia copia offline.
+});
+
+// Los mensajes no incluyen datos de empleados ni enlaces externos.
+self.addEventListener('push', evento => {
+  const aviso = evento.data.json();
+  const panel = aviso.panel === true;
+  evento.waitUntil(self.registration.showNotification('Go Lunch · Coberturas', {
+    body: aviso.mensaje,
+    tag: 'cobertura-' + aviso.fecha + (panel ? '-panel' : '-supervisor'),
+    data: { panel },
+    silent: false
+  }));
+});
+
+self.addEventListener('notificationclick', evento => {
+  evento.notification.close();
+  const ruta = evento.notification.data?.panel ? '/admin.html' : '/cobertura.html';
+  evento.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const abierta = ventanas.find(v => new URL(v.url).pathname === ruta);
+    if (!abierta) return self.clients.openWindow(ruta + '#aviso-cobertura');
+    await abierta.focus();
+    abierta.postMessage({tipo:'revisar-coberturas'});
+  })());
 });

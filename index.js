@@ -15,6 +15,7 @@ import {
   etiquetasCobertura, htmlEtiquetasCobertura
 } from './services/cocina-cobertura.js';
 
+import { iniciarAvisos } from './services/avisos-cobertura.js';
 import { publicaciones } from './routes/publicaciones.js';
 import { supabase } from './services/supabase.js';
 
@@ -287,4 +288,5 @@ app.listen(PORT, () => {
                  'las sesiones de cobertura usarán temporalmente el secreto de reparto.');
   }
   iniciarCronCocina();
+  iniciarAvisos(supabase);
 });

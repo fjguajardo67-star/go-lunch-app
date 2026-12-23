@@ -895,6 +895,7 @@
 
     <!-- DASHBOARD -->
     <section id="p-dashboard" class="panel">
+      <div id="aviso-iphone" class="card" hidden></div>
       <details class="card" id="publicaciones" hidden>
         <summary>Publicaciones de la portada</summary>
         <p>Promociones, noticias y nuevos platillos. Las destacadas aparecen primero.</p>
@@ -1513,6 +1514,7 @@
 <script src="/entregas-admin.js"></script>
 <script src="/incidencias-tipos.js"></script>
 <script src="/incidencias-panel.js"></script>
+<script src="/avisos-cobertura.js"></script>
 <script src="/dashboard-panel.js"></script>
 <script>
 
@@ -1591,6 +1593,10 @@
         cargarSemana();
       }
       if (PANEL_ROL !== 'menus') iniciarMonitorCobertura();
+      if (PANEL_ROL === 'menus' && PANEL_USUARIO === 'diana') {
+        window.configurarAviso?.(datos => api('/api/aviso-cobertura',{method:'POST',body:JSON.stringify(datos)}));
+        if (location.hash === '#aviso-cobertura') abrirAvisoCobertura();
+      }
     }).catch(() => {
       const e = document.getElementById('gateErr');
       e.className = 'aviso err'; e.textContent = 'Clave incorrecta o servidor no disponible.';
@@ -1599,6 +1605,17 @@
       boton.disabled = false; boton.textContent = 'Ingresar';
     });
   }
+
+  function abrirAvisoCobertura() {
+    if (!ADMIN_KEY) { location.hash = 'aviso-cobertura'; return; }
+    if (PANEL_USUARIO !== 'diana' || PANEL_ROL !== 'menus') return;
+    document.getElementById('db-fecha').value = fechaComedor();
+    tab('dashboard');
+    verDashboard();
+  }
+  navigator.serviceWorker?.addEventListener('message', e => {
+    if (e.data?.tipo === 'revisar-coberturas') abrirAvisoCobertura();
+  });
 
   function salir() {
     ADMIN_KEY = '';

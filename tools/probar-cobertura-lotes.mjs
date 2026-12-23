@@ -16,7 +16,7 @@ const archivo=repo+'/supabase/migrations/20261109194358_cobertura_supervisor_lot
 const migracion=await fs.readFile(archivo,'utf8');
 await pg.exec(migracion);
 console.log('Migración original aplicada en PostgreSQL local');
-await pg.exec("create table qa_reloj(ahora timestamptz); insert into qa_reloj values ('2026-11-09T12:00:00-06:00'); create function public.qa_ahora() returns timestamptz language sql as $$select ahora from qa_reloj$$;");
+await pg.exec("create table qa_reloj(ahora timestamptz); insert into qa_reloj values ('2026-11-09T12:00:00-06:00'); create function public.qa_ahora() returns timestamptz language sql as $$select ahora from public.qa_reloj$$;");
 // Reloj controlado solo en la copia local de funciones; la migración original
 // anterior ya compiló íntegra. No existe este reemplazo en el archivo desplegable.
 for(const trozo of migracion.matchAll(/CREATE OR REPLACE FUNCTION[\s\S]+?\n\$\$;/g))await pg.exec(trozo[0].replaceAll('clock_timestamp()','public.qa_ahora()'));
@@ -120,4 +120,19 @@ await pg.exec("update qa_reloj set ahora='2026-11-09T14:00:00-06:00'");
 await rechaza(()=>resolver(otra.revision,'zona_vdc'),'cobertura_cerrada');
 assert.equal((await rpc('consultar',{numero_empleado:'00012'})).estado,'Vencida sin autorización');
 console.log('OK v113: bloqueo entre zonas, extraordinarias, excepción 10129, bandeja, versiones y cortes');
+// v115: simular reloj de la base sin publicar ni enviar avisos.
+const avisos=await fs.readFile(repo+'/supabase/migrations/20261223002249_avisos_cobertura_iphone.sql','utf8');
+await pg.exec(avisos.replaceAll('statement_timestamp()', 'public.qa_ahora()'));
+await pg.exec("insert into glovis_push_avisos(perfil,suscripcion,supervisor_id,version_sesion) values ('diana','{}',null,null),('10129','{}',2,1)");
+const reservar=async()=> (await pg.query('select destino from glovis_reservar_alertas()')).rows.map(r=>r.destino).sort();
+assert.deepEqual(await reservar(),[]);
+await pg.exec("update qa_reloj set ahora='2026-11-09T13:30:00-06:00'; update glovis_bandeja set estado='rechazada' where estado='pendiente'");
+assert.deepEqual(await reservar(),[]);
+await pg.exec("update glovis_bandeja set estado='pendiente' where telefono='qa-12'");
+assert.deepEqual(await reservar(),['10129','diana']);
+assert.deepEqual(await reservar(),[]);
+await pg.exec("update glovis_push_avisos set ultimo_dia=null; update supervisores_cobertura set activo=false where id=2");
+assert.deepEqual(await reservar(),['diana']);
+assert.equal((await pg.query("select has_function_privilege('anon','public.glovis_reservar_alertas()','EXECUTE') as permitido")).rows[0].permitido,false);
+console.log('OK v115: reservas individuales, horario, permisos y pendientes');
 await pg.close();

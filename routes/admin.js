@@ -2,6 +2,7 @@ import { validarVigenciaMenu, errorPublicarMenu, estadoEdicionMenuFecha, validar
 import { autorizarPanel } from '../services/acceso-panel.js';
 // routes/admin.js — API REST para el panel de administración
 import express from 'express';
+import { gestionarAviso } from '../services/avisos-cobertura.js';
 import { DateTime } from 'luxon';
 import * as db from '../services/supabase.js';
 import * as wa from '../services/whatsapp.js';
@@ -29,6 +30,7 @@ export const adminRouter = express.Router();
 
 // El servidor aplica permisos aunque se intente llamar directamente a la API.
 adminRouter.use(autorizarPanel);
+adminRouter.post('/aviso-cobertura', gestionarAviso(db.supabase,'diana'));
 adminRouter.get('/sesion', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ usuario: req.usuarioPanel || req.rolPanel, rol: req.rolPanel });
