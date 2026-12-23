@@ -27,17 +27,27 @@
     const articulo = document.createElement('article');
     articulo.dataset.id = p.id;
     function texto() {
-      for (const [tag,valor] of [['small',p.tipo],['h2',p.titulo],['p',p.descripcion]]) {
+      for (const [tag,valor] of [['small',p.tipo],['h2',p.titulo],['p',descripcion]]) {
         if (!valor) continue;
         const el = document.createElement(tag);
         el.textContent = valor;
         articulo.append(el);
       }
     }
-    // Solo la dirección corporativa, escrita en una línea al final de una noticia.
+    // Solo enlaces conocidos en la última línea de una noticia.
     const facebook = 'https://www.facebook.com/people/CICSA-Comedores-Industriales-de-Cuauhtemoc/61595850953830/';
     const enlaceAnterior = 'https://www.facebook.com/share/1Ff9LxkSij/?mibextid=wwXIfr';
     const lineas = p.descripcion.trim().split(/\r?\n/);
+    const rutaCobertura = '/solicitar-cobertura.html';
+    const cobertura = p.tipo === 'Noticia' && lineas.at(-1) === rutaCobertura;
+    const descripcion = cobertura ? lineas.slice(0,-1).join('\n').trim() : p.descripcion;
+    function accesoCobertura() {
+      const enlace = document.createElement('a');
+      enlace.className = 'novedad-cobertura';
+      enlace.href = rutaCobertura;
+      enlace.textContent = 'Solicitar cobertura';
+      return enlace;
+    }
     if (p.tipo === 'Noticia' && [facebook, enlaceAnterior].includes(lineas.at(-1))) {
       articulo.className = 'noticia-facebook';
       if (p.tiene_imagen) {
@@ -61,7 +71,7 @@
       const boton = document.createElement('button');
       boton.className = 'novedad-foto';
       const img = new Image();
-      img.alt = p.tipo + ' · ' + p.titulo + '. ' + p.descripcion;
+      img.alt = p.tipo + ' · ' + p.titulo + '. ' + descripcion;
       img.onerror = () => { boton.remove(); texto(); };
       img.src = '/pedido/publicaciones/' + p.id + '/foto';
       boton.append(img);
@@ -69,11 +79,14 @@
         const detalle = document.getElementById('novedad-detalle');
         detalle.querySelector('img').src = img.src;
         detalle.querySelector('h2').textContent = p.titulo;
-        detalle.querySelector('p').textContent = p.descripcion;
+        detalle.querySelector('p').textContent = descripcion;
+        detalle.querySelector('.novedad-cobertura')?.remove();
+        if (cobertura) detalle.append(accesoCobertura());
         detalle.showModal();
       };
       articulo.append(boton);
     } else texto();
+    if (cobertura) articulo.append(accesoCobertura());
     contenido.append(articulo);
     if (observador) observador.observe(articulo);
   }
@@ -110,5 +123,5 @@
   }
   cargar();
   document.addEventListener('visibilitychange',() => { if (!document.hidden) cargar(); });
-  setInterval(() => { if (!document.hidden && portada.classList.contains('activa')) cargar(); }, 300000);
+  setInterval(() => { if (!document.hidden && (portada.classList.contains('activa') || document.getElementById('v-cerrado')?.classList.contains('activa'))) cargar(); }, 300000);
 })();
