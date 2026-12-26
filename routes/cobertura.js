@@ -165,3 +165,13 @@ coberturaRouter.post('/bandeja', async (req, res) => {
     res.status(e.status).json({ error: e.message, detalle: e.detalle });
   }
 });
+
+coberturaRouter.post('/bandeja/visible',async(req,res)=>{
+  if (String(req.supervisor.empleados.numero_empleado)!=='10129') return res.sendStatus(403);
+  const ids=req.body?.revisiones;
+  if (!Array.isArray(ids) || !ids.length || ids.length>500 ||
+      !ids.every(id=>typeof id==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)))
+    return res.sendStatus(400);
+  const {error}=await db.supabase.rpc('glovis_bandeja_visible',{p_supervisor:req.supervisor.id,p_revisiones:ids});
+  res.status(error?503:200).json({ok:!error});
+});

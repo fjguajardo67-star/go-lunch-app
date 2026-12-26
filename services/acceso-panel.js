@@ -17,10 +17,11 @@ export function rolPanel(clave) {
 // Esta clave queda fuera de rolPanel, que también habilita operaciones de reparto.
 function accesoMenus(metodo, ruta) {
   if (metodo === 'POST') {
-    if (ruta === '/aviso-cobertura') return true;
+    if (ruta === '/bitacora-coberturas/autorizar' || ruta === '/aviso-cobertura') return true;
     return /^\/(?:menu|cobertura\/menu(?:\/\d{4}-\d{2}-\d{2})?)$/.test(ruta);
   }
   if (metodo !== 'GET') return false;
+  if (/^\/bitacora-coberturas\/\d{4}-\d{2}-\d{2}$/.test(ruta)) return true;
   return ['/sesion', '/menus-proximos', '/cobertura/menu', '/reportes',
     '/reportes/operacion.xlsx', '/reportes/facturacion.xlsx', '/reporte-periodo'].includes(ruta)
     || /^\/(?:menu|cobertura\/menu|dashboard|reporte-entregas|resumen-cocina|comidas)\/\d{4}-\d{2}-\d{2}$/.test(ruta);

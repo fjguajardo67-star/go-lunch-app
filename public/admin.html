@@ -730,6 +730,23 @@
 #pub-preview{display:block;width:min(100%,340px);margin:15px auto}
 #publicaciones button{min-height:42px;margin:5px 4px 5px 0}
 </style>
+<style>
+#registro-b {margin:18px 0;padding:14px;border:1px solid #bdcde1;border-radius:12px;color:#10264c;background:#f8fbff;min-width:0}
+#registro-b summary {cursor:pointer;font-weight:750;line-height:1.5;padding:7px 0}
+#registro-b p {font-size:.93rem;line-height:1.5;margin:12px 0}
+#registro-b .bc-tabla {overflow:auto;max-height:54vh;background:white;border:1px solid #ccd8e5;border-radius:10px}
+#registro-b table {min-width:920px;width:100%;border-collapse:separate;border-spacing:0}
+#registro-b th,#registro-b td {font-size:.88rem;padding:10px;vertical-align:top;text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:105px;max-width:225px;border-bottom:1px solid #dbe3ec}
+#registro-b thead th {position:sticky;top:0;background:#17365e;color:white;z-index:1}
+#registro-b tbody th {position:sticky;left:0;background:#edf4ff}
+#registro-b label {display:block;margin:8px 0;color:#12365c;font-size:.93rem}
+#registro-b input[type=checkbox] {width:22px;height:22px;vertical-align:middle}
+#registro-b textarea,#registro-b select,#registro-b input[type=text] {display:block;max-width:100%;width:100%;font-size:16px;padding:10px;border:1px solid #8ca5bd;border-radius:8px}
+#registro-b .row-fin {flex-wrap:wrap}
+#registro-b button {white-space:normal;min-height:44px}
+#registro-b h3 {margin-top:18px}
+#bc-estado {font-weight:bold}
+</style>
 </head>
 <body>
 
@@ -946,6 +963,10 @@
           <button class="accion sec" id="db-registrar-entregas" type="button" onclick="abrirEntregasAdmin()" disabled>Registrar entregas omitidas</button>
           <p>Solo administrador · Para comidas entregadas que no quedaron registradas.</p>
         </div>
+        <details id="registro-b" hidden>
+          <summary>Bitácora de coberturas · Turno B</summary>
+          <div id="registro-b-contenido"></div>
+        </details>
         <div id="dashboardBox" style="margin-top:18px"></div>
       </div>
     </section>
@@ -1515,6 +1536,7 @@
 <script src="/incidencias-tipos.js"></script>
 <script src="/incidencias-panel.js"></script>
 <script src="/avisos-cobertura.js"></script>
+<script src="/bitacora-coberturas.js"></script>
 <script src="/dashboard-panel.js"></script>
 <script>
 
@@ -1568,6 +1590,7 @@
     api('/api/sesion').then(sesion => {
       PANEL_ROL = sesion.rol;
       aplicarPermisosPanel();
+      if (['admin','menus'].includes(PANEL_ROL)) window.iniciarBitacora?.(api, PANEL_ROL==='menus', fechaComedor);
       if (PANEL_ROL === 'admin' && typeof iniciarPublicaciones === 'function') {
         iniciarPublicaciones(api, fechaComedor, async id => {
           const respuesta = await fetch(API_BASE + '/api/publicaciones/' + id + '/foto', {
@@ -1611,6 +1634,7 @@
     if (PANEL_USUARIO !== 'diana' || PANEL_ROL !== 'menus') return;
     document.getElementById('db-fecha').value = fechaComedor();
     tab('dashboard');
+    document.getElementById('registro-b').open = true;
     verDashboard();
   }
   navigator.serviceWorker?.addEventListener('message', e => {
@@ -1656,7 +1680,7 @@
     // Al abrir el Dashboard, precargar la fecha de mañana
     if (p === 'dashboard') {
       const f = document.getElementById('db-fecha');
-      if (f && !f.value) f.value = sumarDias(fechaComedor(), 1);
+      if (f && !f.value) f.value = PANEL_ROL === 'menus' ? fechaComedor() : sumarDias(fechaComedor(), 1);
     }
     // Cocina abre siempre en el trabajo diario. Usuarios, claves y coordenadas
     // se consultan solo cuando se entra a Reparto y puntos: son configuración
@@ -1986,6 +2010,7 @@
   // "Cargando...", que a cada rato sería más molesto que útil.
   async function verDashboard(silencioso = false) {
     const fecha = document.getElementById('db-fecha').value;
+    if (!silencioso) window.actualizarBitacora?.();
     const consulta = ++consultaDashboard;
     const box = document.getElementById('dashboardBox');
     if (!fecha) { box.innerHTML = '<p class="aviso err">Selecciona una fecha.</p>'; return; }

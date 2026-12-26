@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { autorizarPanel, rolPanel } from '../services/acceso-panel.js';
 
-test('diana usa clave independiente y solo escribe menús', async t => {
+test('diana usa clave independiente y rutas específicas de menú y cobertura', async t => {
   process.env.DIANA_MENU_KEY = 'menus-qa';
   process.env.ADMIN_KEY = 'admin-qa';
   process.env.SUPABASE_URL = 'http://127.0.0.1:1';
@@ -21,6 +21,11 @@ test('diana usa clave independiente y solo escribe menús', async t => {
     fetch('http://127.0.0.1:'+server.address().port+ruta, { method,
       headers: {'x-admin-key':clave, 'x-panel-user':usuario} });
   assert.equal(rolPanel('menus-qa'), null);
+  assert.equal((await pedir('/validar/bitacora-coberturas/2026-12-26')).status,200);
+  assert.equal((await pedir('/api/bitacora-coberturas/autorizar','POST')).status,400);
+  assert.equal((await pedir('/api/bitacora-coberturas/autorizar','POST','admin','admin-qa')).status,403);
+  assert.equal((await pedir('/api/bitacora-coberturas/autorizar','DELETE')).status,403);
+  assert.equal((await pedir('/api/bitacora-coberturas/autorizar','POST','diana','admin-qa')).status,401);
   assert.deepEqual(await (await pedir('/api/sesion')).json(), {usuario:'diana', rol:'menus'});
   for (const usuario of ['', 'admin', 'gerente', 'monitoreo'])
     assert.equal((await pedir('/api/sesion','GET',usuario)).status,401);
