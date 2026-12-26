@@ -1919,7 +1919,7 @@ with filas as (
     coalesce(s.autorizado_por,s.supervisor_numero_snapshot,e.numero_empleado) as actor,
     s.folio,s.motivo_autorizacion as motivo,'Solicitud' as origen,
     coalesce(b.menu_version=m.actualizado_en and m.activo and u.activo,false) as vigente,
-    b.resuelto_en as decision
+    b.resuelto_en as decision,b.opcion
   from public.glovis_historial_b h left join public.glovis_bandeja b using(revision)
   left join public.empleados u on u.telefono=b.telefono
   left join public.menus_cobertura m on m.fecha=b.fecha
@@ -1931,7 +1931,7 @@ with filas as (
   select i.empleado_numero_snapshot,i.empleado_nombre_snapshot,s.zona,i.opcion_texto,null,null,null,null,
     case when s.estado='cancelada' then 'Cancelada' else 'Confirmada' end,
     coalesce(s.cancelado_en,s.creado_en),coalesce(s.autorizado_por,s.supervisor_numero_snapshot),
-    s.folio,s.motivo_autorizacion,case when s.origen='extraordinaria' then 'Extraordinaria' else 'Manual' end,false,s.creado_en
+    s.folio,s.motivo_autorizacion,case when s.origen='extraordinaria' then 'Extraordinaria' else 'Manual' end,false,s.creado_en,i.opcion_id
   from public.solicitudes_cobertura s join public.solicitudes_cobertura_items i on i.solicitud_id=s.id
   where s.fecha_servicio=p_fecha and s.turno='turno_b' and not exists
     (select from public.glovis_bandeja b where b.folio_id=s.id and b.telefono=i.empleado_telefono)

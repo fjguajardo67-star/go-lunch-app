@@ -1,5 +1,16 @@
 // El servidor valida tanto la identidad de la sesión como cada revisión seleccionada.
+let observadorBandeja;
+function registrarVisibles(entradas,observador) {
+  if (document.hidden) return;
+  const visibles=entradas.filter(e=>e.isIntersecting && e.intersectionRatio>=0.5 && e.target.isConnected);
+  if (!visibles.length) return;
+  const revisiones=visibles.map(e=>e.target.querySelector('.fila').value);
+  pedir('/bandeja/visible',{method:'POST',body:JSON.stringify({revisiones})})
+    .then(()=>visibles.forEach(e=>observador.unobserve(e.target))).catch(()=>{});
+}
 async function mostrarBandeja(numero) {
+  observadorBandeja?.disconnect();
+  if ('IntersectionObserver' in window) observadorBandeja=new IntersectionObserver(registrarVisibles,{threshold:0.5});
   const panel = $('bandeja');
   panel.hidden = String(numero) !== '10129';
   const lista = $('bandeja-lista');
@@ -31,6 +42,7 @@ async function mostrarBandeja(numero) {
       lista.appendChild(grupo);
       const todas = grupo.querySelector('.todas');
       const checks = [...grupo.querySelectorAll('.fila')];
+      checks.forEach(c=>observadorBandeja?.observe(c.closest('label')));
       const [aprobar,rechazar] = grupo.querySelectorAll('button');
       const seleccion = () => filas.filter((f,i) => checks[i].checked);
       grupo.onchange = event => {
