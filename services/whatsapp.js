@@ -1,10 +1,6 @@
 // services/whatsapp.js — Envío de mensajes a la WhatsApp Cloud API
 //
-// Migración a producción: cuando Meta apruebe la verificación del negocio,
-// solo hay que reemplazar en Railway los valores de:
-//   WHATSAPP_TOKEN    → token permanente del System User
-//   WHATSAPP_PHONE_ID → phone_number_id del número real del negocio
-// No se requiere ningún cambio de código.
+// El piloto de CICSA Mensajería usa una línea separada en cicsa-mensajeria.js.
 
 import { esClaveInterna } from './telefono.js';
 

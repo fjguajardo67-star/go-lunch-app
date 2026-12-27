@@ -6,11 +6,19 @@ confirma la entrega escaneando el QR de la etiqueta.
 
 Vive en **https://glovis.cicsacomedores.com.mx** (Railway; push a `main` = deploy).
 
-> **WhatsApp está construido pero no en uso.** El webhook y el envío de mensajes
-> siguen en el código y funcionan, pero Meta no ha verificado el negocio, así que
-> la operación real arranca por web. Cuando la verificación llegue, WhatsApp queda
-> como canal adicional sin tener que reescribir nada — el pedido cae en la misma
-> tabla por los dos caminos.
+## CICSA Mensajería · pruebas locales
+En Meta Developers, app 1195980649435089, Paso 1 Probar, verificar el destinatario y generar
+un identificador temporal con acceso a la cuenta de prueba. Ejecutar en la computadora de confianza
+`CICSA_PRUEBA_DESTINO=52XXXXXXXXXX node tools/mensajeria.mjs` con el número autorizado por Meta.
+Abrir http://127.0.0.1:4178 y pegar el identificador únicamente en el formulario local.
+Comprobar la conexión y luego enviar el saludo una vez. Confirmar la recepción en el teléfono.
+Cada envío y creación tiene un solo intento por ejecución. Ante un error comprobar el resultado en Meta antes de reiniciar.
+Detener con Ctrl+C. No guardar el identificador en el repositorio ni grabarlo en video.
+
+Para revisión, grabar el envío y la recepción. Por separado, grabar la creación de la plantilla
+de cobertura con datos ficticios en la cuenta de pruebas si Meta concede ese permiso.
+La consola no activa el bot de pedidos, la línea corporativa ni la mensajería masiva.
+La coexistencia requiere comprobar elegibilidad y completar el registro específico de WhatsApp Business.
 
 ## Las páginas
 
@@ -157,7 +165,7 @@ tocar la de administración:
 
 ## Variables de entorno
 
-En Railway. Las de WhatsApp pueden ir vacías mientras Meta no verifique: la web app
+En Railway. Las de WhatsApp pueden ir vacías durante las pruebas locales: la web app
 no las necesita.
 
 | Variable | Para qué |
