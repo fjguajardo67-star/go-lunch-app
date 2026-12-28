@@ -3,6 +3,7 @@ import { rolPanel } from './services/acceso-panel.js';
 import 'dotenv/config';
 import express from 'express';
 import { readFileSync } from 'node:fs';
+import { montarEstados } from './routes/cicsa-estados.js';
 import { webhookRouter } from './routes/webhook.js';
 import { adminRouter } from './routes/admin.js';
 import { pedidoRouter } from './routes/pedido.js';
@@ -31,6 +32,8 @@ app.use((req, res, next) => {
   next();
 });
 
+// Validar el cuerpo original antes del analizador JSON general.
+montarEstados(app, supabase);
 app.use(publicaciones(supabase));
 
 // Capturar el body crudo — necesario para validar la firma de Meta (HMAC)
