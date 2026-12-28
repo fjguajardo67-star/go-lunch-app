@@ -20,6 +20,37 @@ de cobertura con datos ficticios en la cuenta de pruebas si Meta concede ese per
 La consola no activa el bot de pedidos, la línea corporativa ni la mensajería masiva.
 La coexistencia requiere comprobar elegibilidad y completar el registro específico de WhatsApp Business.
 
+## Coexistencia · receptor independiente de estados
+
+La configuración de registro insertado de Meta «Go Lunch CICSA Coexistencia»
+(2283814029011703) corresponde a CICSA Mensajería (1195980649435089).
+Es un identificador de configuración, no una credencial. El receptor no requiere
+un permiso de envío ni un identificador de acceso permanente para funcionar.
+
+- Por defecto la ruta permanece apagada. Para pruebas aisladas, ejecutar
+  `node --test test/cicsa-estados.test.mjs test/cicsa-mensajeria.test.mjs`.
+  Se usan solicitudes locales, firmas ficticias y almacenamiento simulado.
+- Antes de activar en otro entorno, comprobar la cuenta y la línea en Meta,
+  revisar el tratamiento de datos con los proveedores y desactivar el registro
+  de cuerpos, firmas y parámetros de consulta en servidores y proxies.
+- Configurar en el servidor `CICSA_APP_SECRET` (secreto de CICSA Mensajería),
+  `CICSA_VERIFY_TOKEN` (valor aleatorio independiente de al menos 16 caracteres),
+  `CICSA_WABA_ID` y `CICSA_PHONE_ID` (identificadores de cuenta y línea, no el teléfono).
+  Mantener `WHATSAPP_ENABLED` apagado. La activación simultánea del bot y el
+  receptor o la falta de parámetros con el receptor activo impiden el arranque.
+- Solo tras autorización de despliegue, habilitar `CICSA_ESTADOS_ENABLED=on`
+  y usar la ruta HTTPS `/webhook/cicsa-estados` para el desafío y las notificaciones.
+  Para desactivar, retirar la suscripción correspondiente y apagar esta variable.
+- El receptor valida la firma sobre los bytes originales. De los eventos messages
+  solo aplica sent, failed, delivered y read a registros de envios con message_id
+  coincidente. No crea envíos. Los eventos sin registro se descartan. Un error de
+  almacenamiento devuelve 503 para permitir reintentos. No persiste conversaciones.
+- El alta de la línea es un paso separado. Usar solo incorporación de la aplicación
+  WhatsApp Business, sin importar historial ni contactos. Detenerse si se solicita
+  migración, eliminación o registro convencional. Coordinar la revinculación de equipos
+  secundarios. No apuntar al bot /webhook. Este receptor no gestiona el alta ni la
+  sincronización de conversaciones.
+
 ## Las páginas
 
 | Página | Para quién |
